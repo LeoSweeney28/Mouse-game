@@ -697,12 +697,14 @@ const applySettings = document.getElementById('applySettings');
 const inputStageDuration = document.getElementById('setting-stage-duration');
 const inputMultCap = document.getElementById('setting-mult-cap');
 const inputSpawnBase = document.getElementById('setting-spawn-base');
+const inputCursorScale = document.getElementById('setting-cursor-scale');
 
 function showSettings() {
   // populate
   if (inputStageDuration) { inputStageDuration.value = settings.stageDuration; }
   if (inputMultCap) { inputMultCap.value = settings.multCap; }
   if (inputSpawnBase) { inputSpawnBase.value = settings.spawnBase; }
+  if (inputCursorScale) { inputCursorScale.value = state.cursorScale; }
   if (settingsModal) { settingsModal.classList.remove('hidden'); }
 }
 function hideSettings() { if (settingsModal) { settingsModal.classList.add('hidden'); } }
@@ -754,6 +756,7 @@ wireGameInput({
       if (inputStageDuration) { settings.stageDuration = Math.max(5, Number(inputStageDuration.value) || settings.stageDuration); }
       if (inputMultCap) { settings.multCap = Math.max(1, Number(inputMultCap.value) || settings.multCap); }
       if (inputSpawnBase) { settings.spawnBase = Math.max(200, Number(inputSpawnBase.value) || settings.spawnBase); }
+      if (inputCursorScale) { state.cursorScale = Math.max(0.5, Math.min(2.0, Number(inputCursorScale.value) || state.cursorScale)); }
       hideSettings();
     }
   }

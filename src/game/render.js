@@ -264,7 +264,9 @@ export function createRenderGame({
       ctx.strokeStyle = 'rgba(255,255,255,0.9)';
       ctx.lineWidth = 1.6;
       ctx.setLineDash([6,4]);
-      ctx.strokeRect(state.player.x - state.player.r, state.player.y - state.player.r, state.player.r*2, state.player.r*2);
+      const scale = state.cursorScale || 1;
+      const r = state.player.r * scale;
+      ctx.strokeRect(state.player.x - r, state.player.y - r, r * 2, r * 2);
       ctx.setLineDash([]);
       ctx.strokeStyle = 'rgba(255,255,255,0.6)';
       ctx.beginPath(); ctx.moveTo(state.mouse.x-6, state.mouse.y); ctx.lineTo(state.mouse.x+6, state.mouse.y); ctx.moveTo(state.mouse.x, state.mouse.y-6); ctx.lineTo(state.mouse.x, state.mouse.y+6); ctx.stroke();
