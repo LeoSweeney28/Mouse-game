@@ -1,4 +1,21 @@
+/**
+ * Creates the boss enemy.
+ * @param {Object} param0
+ * @param {number} param0.stage - Current stage (positive integer)
+ * @param {number} param0.width - Game width
+ * @param {number} param0.height - Game height
+ * @param {number} param0.speedMultiplier - Global speed multiplier
+ * @param {Function} param0.rand - Random number generator
+ * @param {Function} param0.bossColor - Function returning boss color per stage
+ * @param {number} [param0.spawnX] - Optional X spawn position
+ * @param {number} [param0.spawnY] - Optional Y spawn position
+ * @returns {Object} Boss entity
+ * @throws {Error} If required arguments are missing or invalid
+ */
 export function createBoss({ stage, width, height, speedMultiplier, rand, bossColor, spawnX, spawnY }) {
+    if (typeof stage !== 'number' || typeof width !== 'number' || typeof height !== 'number' || typeof rand !== 'function' || typeof bossColor !== 'function') {
+        throw new Error('Invalid arguments for createBoss');
+    }
     const sizeBoost = stage * 6;
     const speedBoost = stage * 24;
     const r = 36 + sizeBoost;
@@ -20,7 +37,28 @@ export function createBoss({ stage, width, height, speedMultiplier, rand, bossCo
     };
 }
 
+/**
+ * Base enemy factory.
+ * @param {Object} param0
+ * @param {string} param0.type - Enemy type identifier
+ * @param {string} param0.reason - Reason for creation (e.g., 'spawn')
+ * @param {number} param0.x - X position
+ * @param {number} param0.y - Y position
+ * @param {number} param0.dx - X velocity component
+ * @param {number} param0.dy - Y velocity component
+ * @param {number} param0.stage - Current stage
+ * @param {number} param0.speedMultiplier - Speed multiplier
+ * @param {number} param0.elapsed - Elapsed time
+ * @param {Function} param0.rand - Random generator
+ * @param {Function} param0.randomEnemySize - Size selector
+ * @param {Function} param0.chooseEnemyShape - Shape selector
+ * @returns {Object} Enemy object
+ * @throws {Error} If required arguments are missing or invalid
+ */
 function createBaseEnemy({ type, reason, x, y, dx, dy, stage, speedMultiplier, elapsed, rand, randomEnemySize, chooseEnemyShape }) {
+    if (typeof type !== 'string' || typeof x !== 'number' || typeof y !== 'number' || typeof dx !== 'number' || typeof dy !== 'number' || typeof stage !== 'number' || typeof rand !== 'function') {
+        throw new Error('Invalid arguments for createBaseEnemy');
+    }
     const stageBoost = Math.min(1, (stage - 1) * 0.14 + elapsed / 90);
     const baseSpeed = rand(70, 140) * speedMultiplier;
     const size = randomEnemySize(type, stage, rand);
@@ -107,6 +145,23 @@ function chooseSpawnType({ difficulty, stage, stageBoost, roll }) {
     return type;
 }
 
+/**
+ * Creates a spawned enemy.
+ * @param {Object} param0
+ * @param {string} [param0.reason='spawn'] - Reason for spawn
+ * @param {number} param0.stage - Current stage
+ * @param {string} param0.difficulty - Difficulty level
+ * @param {number} param0.elapsed - Elapsed time
+ * @param {number} param0.speedMultiplier - Speed multiplier
+ * @param {number} param0.width - Game width
+ * @param {number} param0.height - Game height
+ * @param {Object} param0.mouse - Mouse coordinates {x, y}
+ * @param {Function} param0.rand - Random generator
+ * @param {Function} param0.randomEnemySize - Size selector
+ * @param {Function} param0.chooseEnemyShape - Shape selector
+ * @returns {Object} Enemy entity
+ * @throws {Error} If required arguments are missing or invalid
+ */
 export function createSpawnEnemy({
     reason = 'spawn',
     stage,
@@ -120,6 +175,9 @@ export function createSpawnEnemy({
     randomEnemySize,
     chooseEnemyShape
 }) {
+    if (typeof stage !== 'number' || typeof difficulty !== 'string' || typeof rand !== 'function') {
+        throw new Error('Invalid arguments for createSpawnEnemy');
+    }
     const side = Math.floor(rand(0, 4));
     const spawnSize = rand(8, 30);
     let x, y, dx, dy;
@@ -142,6 +200,22 @@ export function createSpawnEnemy({
     return createBaseEnemy({ type, reason, x, y, dx, dy, stage, speedMultiplier, elapsed, rand, randomEnemySize, chooseEnemyShape });
 }
 
+/**
+ * Creates a debug enemy for testing.
+ * @param {Object} param0
+ * @param {string} [param0.type='straight'] - Enemy type
+ * @param {number} param0.stage - Current stage
+ * @param {number} param0.elapsed - Elapsed time
+ * @param {number} param0.speedMultiplier - Speed multiplier
+ * @param {number} param0.width - Game width
+ * @param {number} param0.height - Game height
+ * @param {Object} param0.player - Player object with position
+ * @param {Function} param0.rand - Random generator
+ * @param {Function} param0.randomEnemySize - Size selector
+ * @param {Function} param0.chooseEnemyShape - Shape selector
+ * @returns {Object} Debug enemy entity
+ * @throws {Error} If required arguments are missing or invalid
+ */
 export function createDebugEnemy({
     type = 'straight',
     stage,
@@ -163,6 +237,9 @@ export function createDebugEnemy({
     const dx = -vx / vlen;
     const dy = -vy / vlen;
 
+    if (typeof stage !== 'number' || typeof elapsed !== 'number' || typeof rand !== 'function' || typeof player !== 'object') {
+        throw new Error('Invalid arguments for createDebugEnemy');
+    }
     const stageBoost = Math.min(1, (stage - 1) * 0.14 + elapsed / 90);
     const enemy = createBaseEnemy({ type, reason: 'debug', x, y, dx, dy, stage, speedMultiplier, elapsed, rand, randomEnemySize, chooseEnemyShape });
     if (type === 'dasher') { enemy.warnTimer = 0.6 + Math.random() * 0.8; enemy.warnDuration = Math.max(0.18, enemy.warnTimer * Math.max(0.38, 1 - (stage - 1) * 0.10)); enemy.dashSpeed = enemy.speed * (2.5 + stage * 0.35); enemy.color = '#06b6d4'; }
@@ -215,6 +292,23 @@ export function createDebugEnemy({
     return enemy;
 }
 
+/**
+ * Creates an obstacle telegraph warning.
+ * @param {Object} param0
+ * @param {number} param0.stage - Current stage
+ * @param {number} param0.width - Game width
+ * @param {number} param0.height - Game height
+ * @param {Object} param0.mouse - Mouse coordinates
+ * @param {Object} param0._player - Player object (optional)
+ * @param {Function} param0.rand - Random generator
+ * @param {Object} param0.settings - Game settings
+ * @param {Function} param0.chooseObstacleShape - Shape selector
+ * @param {Function} param0.chooseObstacleMotion - Motion selector
+ * @param {Function} param0.chooseObstacleColor - Color selector
+ * @param {Function} param0.randomObstacleTone - Tone selector
+ * @returns {Object} Telegraph object for obstacle
+ * @throws {Error} If required arguments are missing or invalid
+ */
 export function createObstacleTelegraph({
     stage,
     width,
@@ -290,6 +384,23 @@ export function createObstacleTelegraph({
     return tele;
 }
 
+/**
+ * Creates a telegraph enemy based on a prior telegraph.
+ * @param {Object} param0
+ * @param {Object} param0.tele - Telegraph data object
+ * @param {number} param0.stage - Current stage
+ * @param {string} param0.difficulty - Difficulty level
+ * @param {number} param0.elapsed - Elapsed time
+ * @param {number} param0.speedMultiplier - Speed multiplier
+ * @param {number} param0.width - Game width
+ * @param {number} param0.height - Game height
+ * @param {Object} param0.mouse - Mouse coordinates
+ * @param {Function} param0.rand - Random generator
+ * @param {Function} param0.randomEnemySize - Size selector
+ * @param {Function} param0.chooseEnemyShape - Shape selector
+ * @returns {Object} Enemy entity spawned from telegraph
+ * @throws {Error} If required arguments are missing or invalid
+ */
 export function createTelegraphEnemy({
     tele,
     stage,
@@ -321,7 +432,7 @@ export function createTelegraphEnemy({
     dx /= aimLen;
     dy /= aimLen;
 
-    // stageBoost not used here; omit to avoid unused variable
+
     const roll = Math.random();
     let type = 'straight';
     if (difficulty === 'easy') { if (roll < 0.12) { type = 'homing'; } else if (roll < 0.22) { type = 'zigzag'; } else if (stage >= 2 && roll > 0.9) { type = 'fast'; } }
