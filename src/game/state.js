@@ -21,6 +21,7 @@ export function createGameState({ settings, bestScore }){
     telegraphs: [],
     survivedCount: 0,
     paused: false,
+    autoPaused: false,
     debugMode: false,
     debugSandboxMode: false,
     debugInvulnerable: false,

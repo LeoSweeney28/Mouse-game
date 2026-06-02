@@ -1,15 +1,17 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Mouse Dodge — Simple 2D Game</title>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
   <div id="ui">
     <h1>Mouse Dodge</h1>
-    <p class="hint">Move your mouse to control the blue circle. Avoid the red enemies. </p>
+    <p id="hint">Move your mouse to control the blue circle. Avoid the red enemies. </p>
     <div id="score">Score: 0</div>
     <div id="mult">Multiplier: x1</div>
     <div id="time">Time: 0.0s</div>
@@ -18,7 +20,9 @@
   </div>
   <div id="difficulty-ui">
     <div id="diff-label">Difficulty Stage: <span id="diff-stage">1</span></div>
-    <div id="diff-bar"><div id="diff-progress"></div></div>
+    <div id="diff-bar">
+      <div id="diff-progress"></div>
+    </div>
   </div>
   <canvas id="game"></canvas>
   <div id="start" class="overlay">
@@ -48,7 +52,7 @@
         <button id="debugSandboxStart" class="diff-btn">Debug Sandbox</button>
         <button id="openSettingsStart" class="diff-btn">Settings</button>
       </div>
-      
+
     </div>
   </div>
 
@@ -61,17 +65,20 @@
         </div>
         <div id="tutorial-counter" class="tutorial-counter">1 / 5</div>
       </div>
-      <div class="tutorial-progress"><div id="tutorial-progress-fill"></div></div>
+      <div class="tutorial-progress">
+        <div id="tutorial-progress-fill"></div>
+      </div>
       <div class="tutorial-body">
         <div class="tutorial-screen">
           <div id="tutorial-stage-tag" class="tutorial-stage-tag">Move</div>
           <div id="tutorial-visual" class="tutorial-visual tutorial-visual-move">
-                <img id="tutorial-visual-image" class="tutorial-visual-image" alt="Tutorial preview" draggable="false">
+            <img id="tutorial-visual-image" class="tutorial-visual-image" alt="Tutorial preview" draggable="false">
           </div>
         </div>
         <div class="tutorial-copy">
           <h3 id="tutorial-title">Move your mouse</h3>
-          <p id="tutorial-copy" class="muted">Your cursor is the player. The OS cursor is hidden, and the rendered cursor follows your mouse.</p>
+          <p id="tutorial-copy" class="muted">Your cursor is the player. The OS cursor is hidden, and the rendered
+            cursor follows your mouse.</p>
           <ul id="tutorial-bullets" class="tutorial-bullets">
             <li>Pick circle or square before starting.</li>
             <li>Smaller cursor means a tighter visual target.</li>
@@ -123,4 +130,5 @@
   </div>
   <script type="module" src="game.js"></script>
 </body>
+
 </html>

@@ -88,10 +88,19 @@ function __onResizeDebounced() {
 window.addEventListener('resize', __onResizeDebounced);
 resize();
 
-// pause game automatically when the page loses focus or becomes hidden
+// pause game automatically when the page loses focus or becomes hidden, and resume when returning
 try {
-  window.addEventListener('blur', () => { try { if (state.running && !state.paused) { setPaused(true); } } catch (e) { void e; } });
-  document.addEventListener('visibilitychange', () => { try { if (document.hidden && state.running && !state.paused) { setPaused(true); } } catch (e) { void e; } });
+  window.addEventListener('blur', () => { try { if (state.running && !state.paused) { setPaused(true, true); } } catch (e) { void e; } });
+  window.addEventListener('focus', () => { try { if (state.running && state.paused && state.autoPaused) { setPaused(false); } } catch (e) { void e; } });
+  document.addEventListener('visibilitychange', () => {
+    try {
+      if (document.hidden) {
+        if (state.running && !state.paused) { setPaused(true, true); }
+      } else {
+        if (state.running && state.paused && state.autoPaused) { setPaused(false); }
+      }
+    } catch (e) { void e; }
+  });
 } catch (e) { /* ignore in non-browser environments */ }
 
 const player = state.player;
@@ -152,14 +161,14 @@ const cursorCircleBtn = document.getElementById('cursorCircle');
 const cursorSquareBtn = document.getElementById('cursorSquare');
 const cursorSmallerChk = document.getElementById('cursorSmaller');
 
-function updateCursorUI(){
-  if(cursorCircleBtn) {cursorCircleBtn.classList.toggle('selected', state.cursorShape === 'circle');}
-  if(cursorSquareBtn) {cursorSquareBtn.classList.toggle('selected', state.cursorShape === 'square');}
-  if(cursorSmallerChk) {cursorSmallerChk.checked = (state.cursorScale < 1);}
+function updateCursorUI() {
+  if (cursorCircleBtn) { cursorCircleBtn.classList.toggle('selected', state.cursorShape === 'circle'); }
+  if (cursorSquareBtn) { cursorSquareBtn.classList.toggle('selected', state.cursorShape === 'square'); }
+  if (cursorSmallerChk) { cursorSmallerChk.checked = (state.cursorScale < 1); }
 }
-if(cursorCircleBtn){ cursorCircleBtn.addEventListener('click', ()=>{ state.cursorShape = 'circle'; updateCursorUI(); }); }
-if(cursorSquareBtn){ cursorSquareBtn.addEventListener('click', ()=>{ state.cursorShape = 'square'; updateCursorUI(); }); }
-if(cursorSmallerChk){ cursorSmallerChk.addEventListener('change', ()=>{ state.cursorScale = cursorSmallerChk.checked ? 0.9 : 1.0; updateCursorUI(); }); }
+if (cursorCircleBtn) { cursorCircleBtn.addEventListener('click', () => { state.cursorShape = 'circle'; updateCursorUI(); }); }
+if (cursorSquareBtn) { cursorSquareBtn.addEventListener('click', () => { state.cursorShape = 'square'; updateCursorUI(); }); }
+if (cursorSmallerChk) { cursorSmallerChk.addEventListener('change', () => { state.cursorScale = cursorSmallerChk.checked ? 0.9 : 1.0; updateCursorUI(); }); }
 updateCursorUI();
 
 // Boss spawn flash element (created lazily)
@@ -219,12 +228,14 @@ function startBossFight(force = false) {
   state.boss.duration = bossDuration;
   state.bossSpawnTele = null;
   emitRoundBanner(document, 'Boss Stage');
+  console.log(`[Game] Boss stage started! Stage: ${state.stage}`);
 }
 
 function endBossFight() {
   state.bossActive = false;
   state.boss = null;
   state.bossTimer = 0;
+  console.log('[Game] Boss stage completed!');
   advanceStage();
 }
 
@@ -268,7 +279,10 @@ function spawnEnemy(reason = 'spawn') {
     randomEnemySize,
     chooseEnemyShape
   });
-  if (_e && typeof _e === 'object') { state.enemies.push(_e); }
+  if (_e && typeof _e === 'object') {
+    state.enemies.push(_e);
+    console.log(`[Enemy] Spawned type: ${_e.type || 'unknown'} (Reason: ${reason}, Total: ${state.enemies.length})`);
+  }
 }
 
 function spawnDebugEnemy(type = 'straight', count = 1) {
@@ -287,7 +301,10 @@ function spawnDebugEnemy(type = 'straight', count = 1) {
       randomEnemySize,
       chooseEnemyShape
     });
-    if (_d && typeof _d === 'object') { state.enemies.push(_d); }
+    if (_d && typeof _d === 'object') {
+      state.enemies.push(_d);
+      console.log(`[Enemy] Spawned Debug type: ${_d.type || 'unknown'} (Total: ${state.enemies.length})`);
+    }
   }
 }
 
@@ -353,8 +370,7 @@ function resetRunState() {
   state.stageEase = null;
   state.debugInvulnerable = false;
   state.debugPathLines = false;
-  state.paused = false;
-  state.autoPaused = false; // true when pause was triggered by blur/visibility auto-pause
+  setPaused(false);
   state.running = false;
   if (scoreEl) { scoreEl.textContent = 'Score: 0'; }
   if (multEl) { multEl.textContent = 'Multiplier: x1'; }
@@ -430,14 +446,23 @@ const renderGame = createRenderGame({
 
 // pause toggle
 let pausedBadge = null;
-function setPaused(v) {
+function setPaused(v, isAuto = false) {
   state.paused = v;
-  if (!v) { state.autoPaused = false; }
+  if (v) {
+    state.autoPaused = isAuto;
+  } else {
+    state.autoPaused = false;
+  }
   if (state.paused) {
     if (!pausedBadge) { pausedBadge = document.createElement('div'); pausedBadge.className = 'paused-badge'; pausedBadge.textContent = 'PAUSED'; document.body.appendChild(pausedBadge); }
+    setGameCursorVisible(false);
   } else {
     if (pausedBadge) { pausedBadge.remove(); pausedBadge = null; }
+    if (state.running) {
+      setGameCursorVisible(true);
+    }
   }
+  console.log(`[Game] Pause state changed. Paused: ${state.paused}, AutoPaused: ${state.autoPaused}`);
 }
 // cap particles to avoid runaway allocations
 function ensureParticleCap() {
@@ -505,6 +530,7 @@ function advanceStage() {
   state.bossPending = false;
   if (bossTimerEl) { bossTimerEl.classList.add('hidden'); }
   showRoundBanner('Round ' + state.stage);
+  console.log(`[Game] Advanced to Stage: ${state.stage}. Target speed multiplier: ${targetSpeed.toFixed(2)}, Target spawn interval: ${targetSpawn.toFixed(0)}ms`);
 }
 
 // update HUD difficulty stage/progress indicator
@@ -597,6 +623,19 @@ function loop(ts) {
 
   updateDebugPanel();
 
+  try {
+    if (window.__TEST_HOOK__) {
+      window.__TEST_HOOK__.bossActive = !!state.bossActive;
+      window.__TEST_HOOK__.bossPending = !!state.bossPending;
+      window.__TEST_HOOK__.enemies = Array.isArray(state.enemies) ? state.enemies.length : 0;
+      window.__TEST_HOOK__.telegraphs = Array.isArray(state.telegraphs) ? state.telegraphs.length : 0;
+      window.__TEST_HOOK__.obstacleTelegraphs = Array.isArray(state.obstacleTelegraphs) ? state.obstacleTelegraphs.length : 0;
+      window.__TEST_HOOK__.stage = state.stage;
+      window.__TEST_HOOK__.elapsed = state.elapsed;
+      window.__TEST_HOOK__.spawnInterval = state.spawnInterval;
+    }
+  } catch (e) { void e; }
+
   requestAnimationFrame(loop);
 }
 
@@ -616,6 +655,7 @@ function startGame({ debugSandbox = false } = {}) {
   if (restartBtn) { restartBtn.textContent = 'Play Again'; }
   showRoundBanner('Round 1');
   updateDebugPanel();
+  console.log(`[Game] Started. Sandbox: ${debugSandbox}, Difficulty: ${state.difficulty}, Stage: ${state.stage}`);
 }
 
 function startDebugSandbox() {
@@ -632,6 +672,7 @@ function endGame() {
   if (restartBtn) { restartBtn.style.display = 'inline-block'; }
   if (state.score > best) { best = state.score; localStorage.setItem('md_best', best); if (bestEl) { bestEl.textContent = 'Best: ' + best; } }
   updateDebugPanel();
+  console.log(`[Game] Game Over. Final Score: ${state.score}, Stage: ${state.stage}, Elapsed: ${state.elapsed.toFixed(1)}s`);
   // keep arena visuals (enemies/telegraphs/obstacles) visible on Game Over
   // but ensure any active/pending boss is removed so boss visuals don't linger
   try {
@@ -679,7 +720,7 @@ wireGameInput({
   document,
   window,
   handlers: {
-    onMouseMove: (x, y) => { mouse.x = x; mouse.y = y; },
+    onMouseMove: (x, y) => { if (!state.paused) { mouse.x = x; mouse.y = y; } },
     onPauseToggle: () => setPaused(!state.paused),
     onDebugToggle: () => {
       if (state.debugSandboxMode) {

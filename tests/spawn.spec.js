@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 test('scheduling a spawn creates a telegraph/enemy', async ({ page }) => {
   await page.goto('http://localhost:8080/');
   await page.waitForSelector('canvas#game', { timeout: 5000 });
-  await page.click('canvas#game');
+  await page.click('canvas#game', { force: true });
   // schedule a telegraph/spawn
   await page.evaluate(() => window.__TEST_API__.scheduleSpawn());
   // telegraphs may appear first; wait for telegraphs or enemies

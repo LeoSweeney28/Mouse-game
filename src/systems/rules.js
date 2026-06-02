@@ -87,7 +87,7 @@ export function bossColor(stageValue){
 
 export function enemyDebugText(enemy, roundValFn){
   const parts = [enemy.type.toUpperCase()];
-  if(enemy.phase !== null) {parts.push('phase:' + enemy.phase);}
+  if(enemy.phase !== null) {parts.push('phase:' + Math.round(enemy.phase));}
   if(enemy.shape) {parts.push(enemy.shape);}
   if(enemy.reason) {parts.push('src:' + enemy.reason);}
   if(enemy.type === 'charger') {parts.push('dash');}

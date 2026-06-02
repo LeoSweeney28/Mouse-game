@@ -510,15 +510,20 @@ body.game-running canvas {
 .paused-badge {
 	position: absolute;
 	left: 50%;
-	top: 12px;
-	transform: translateX(-50%);
-	background: rgba(0, 0, 0, 0.45);
-	padding: 6px 10px;
-	border-radius: 8px;
-	border: 1px solid rgba(255, 255, 255, 0.04);
-	font-weight: 700;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	background: rgba(2, 6, 23, 0.78);
+	padding: 16px 32px;
+	border-radius: 12px;
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	font-weight: 800;
+	font-size: 26px;
+	letter-spacing: 0.08em;
+	color: #60a5fa;
 	pointer-events: none;
-	z-index: 46
+	z-index: 46;
+	box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
+	backdrop-filter: blur(8px);
 }
 
 /* difficulty UI */

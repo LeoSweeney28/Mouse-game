@@ -82,27 +82,27 @@ function createBaseEnemy({ type, reason, x, y, dx, dy, stage, speedMultiplier, e
 function chooseSpawnType({ difficulty, stage, stageBoost, roll }) {
     let type = 'straight';
     if (difficulty === 'easy') {
-        if (roll < 0.10 + stageBoost * 0.08) {type = 'homing';}
-        else if (roll < 0.20 + stageBoost * 0.08) {type = 'zigzag';}
-        else if (roll < 0.25 + stageBoost * 0.04) {type = 'phaser';}
-        else if (stage >= 4 && roll > 0.87) {type = 'orbit';}
-        else if (stage >= 3 && roll > 0.94) {type = 'fast';}
+        if (roll < 0.10 + stageBoost * 0.08) { type = 'homing'; }
+        else if (roll < 0.20 + stageBoost * 0.08) { type = 'zigzag'; }
+        else if (roll < 0.25 + stageBoost * 0.04) { type = 'phaser'; }
+        else if (stage >= 4 && roll > 0.87) { type = 'orbit'; }
+        else if (stage >= 3 && roll > 0.94) { type = 'fast'; }
     } else if (difficulty === 'normal') {
-        if (roll < 0.24 + stageBoost * 0.16) {type = 'homing';}
-        else if (roll < 0.28 + stageBoost * 0.08) {type = 'zigzag';}
-        else if (roll < 0.44 + stageBoost * 0.10) {type = 'fast';}
-        else if (stage >= 4 && roll > 0.74) {type = 'orbit';}
-        else if (stage >= 4 && roll > 0.88) {type = 'shooter';}
-        else if (stage >= 3 && roll > 0.80) {type = 'charger';}
+        if (roll < 0.24 + stageBoost * 0.16) { type = 'homing'; }
+        else if (roll < 0.28 + stageBoost * 0.08) { type = 'zigzag'; }
+        else if (roll < 0.44 + stageBoost * 0.10) { type = 'fast'; }
+        else if (stage >= 4 && roll > 0.74) { type = 'orbit'; }
+        else if (stage >= 4 && roll > 0.88) { type = 'shooter'; }
+        else if (stage >= 3 && roll > 0.80) { type = 'charger'; }
     } else {
-        if (roll < 0.34 + stageBoost * 0.14) {type = 'homing';}
-        else if (roll < 0.40 + stageBoost * 0.08) {type = 'zigzag';}
-        else if (roll < 0.44 + stageBoost * 0.06) {type = 'phaser';}
-        else if (roll < 0.64 + stageBoost * 0.10) {type = 'fast';}
-        else if (roll < 0.78 + stageBoost * 0.06) {type = 'big';}
-        else if (stage >= 3 && roll > 0.70) {type = 'orbit';}
-        else if (stage >= 3 && roll > 0.82) {type = 'shooter';}
-        else if (stage >= 2 && roll > 0.72) {type = 'charger';}
+        if (roll < 0.34 + stageBoost * 0.14) { type = 'homing'; }
+        else if (roll < 0.40 + stageBoost * 0.08) { type = 'zigzag'; }
+        else if (roll < 0.44 + stageBoost * 0.06) { type = 'phaser'; }
+        else if (roll < 0.64 + stageBoost * 0.10) { type = 'fast'; }
+        else if (roll < 0.78 + stageBoost * 0.06) { type = 'big'; }
+        else if (stage >= 3 && roll > 0.70) { type = 'orbit'; }
+        else if (stage >= 3 && roll > 0.82) { type = 'shooter'; }
+        else if (stage >= 2 && roll > 0.72) { type = 'charger'; }
     }
     return type;
 }
@@ -128,8 +128,8 @@ export function createSpawnEnemy({
     else if (side === 2) { x = rand(0, width); y = -spawnSize; dx = rand(-0.5, 0.5); dy = rand(0.2, 1); }
     else { x = rand(0, width); y = height + spawnSize; dx = rand(-0.5, 0.5); dy = rand(-1, -0.2); }
 
-    const aimX = mouse.x - x;
-    const aimY = mouse.y - y;
+    const aimX = reason === 'spawn' ? mouse.x - x : x - mouse.x;
+    const aimY = reason === 'spawn' ? mouse.y - y : y - mouse.y;
     const len = Math.hypot(aimX, aimY) || 1;
     dx = dx + (aimX / len - dx) * 0.25;
     dy = dy + (aimY / len - dy) * 0.25;
@@ -157,9 +157,11 @@ export function createDebugEnemy({
     const x = Math.max(0, Math.min(width, width * 0.5));
     const y = Math.max(0, Math.min(height, height * 0.5));
     // Sandbox/debug spawns should not start pre-aimed at the player.
-    const launchAngle = rand(0, Math.PI * 2);
-    const dx = Math.cos(launchAngle);
-    const dy = Math.sin(launchAngle);
+    const vx = player.x - x;
+    const vy = player.y - y;
+    const vlen = Math.hypot(vx, vy) || 1;
+    const dx = -vx / vlen;
+    const dy = -vy / vlen;
 
     const stageBoost = Math.min(1, (stage - 1) * 0.14 + elapsed / 90);
     const enemy = createBaseEnemy({ type, reason: 'debug', x, y, dx, dy, stage, speedMultiplier, elapsed, rand, randomEnemySize, chooseEnemyShape });
@@ -271,8 +273,8 @@ export function createObstacleTelegraph({
     tele.motion = chooseObstacleMotion(shape, stage);
     tele.vx = 0;
     tele.vy = 0;
-    if (tele.motion === 'horizontal') {tele.vx = rand(80, 150) * (Math.random() < 0.5 ? -1 : 1);}
-    if (tele.motion === 'vertical') {tele.vy = rand(80, 150) * (Math.random() < 0.5 ? -1 : 1);}
+    if (tele.motion === 'horizontal') { tele.vx = rand(80, 150) * (Math.random() < 0.5 ? -1 : 1); }
+    if (tele.motion === 'vertical') { tele.vy = rand(80, 150) * (Math.random() < 0.5 ? -1 : 1); }
     if (tele.motion === 'drift') {
         const ang = rand(0, Math.PI * 2);
         const sp = rand(40, 90) + deep * 8;
@@ -310,11 +312,11 @@ export function createTelegraphEnemy({
     else { x = tele.x; y = height + spawnSize; dx = rand(-0.4, 0.4); dy = rand(-1, -0.2); }
 
     const baseSpeed = rand(70, 140) * speedMultiplier;
-    const aimX = mouse.x - x;
-    const aimY = mouse.y - y;
+    const aimX = x - mouse.x;
+    const aimY = y - mouse.y;
     const len = Math.hypot(aimX, aimY) || 1;
-    dx = dx + (aimX / len - dx) * 0.18;
-    dy = dy + (aimY / len - dy) * 0.18;
+    dx = dx + (aimX / len - dx) * 0.25;
+    dy = dy + (aimY / len - dy) * 0.25;
     const aimLen = Math.hypot(dx, dy) || 1;
     dx /= aimLen;
     dy /= aimLen;
@@ -322,20 +324,20 @@ export function createTelegraphEnemy({
     // stageBoost not used here; omit to avoid unused variable
     const roll = Math.random();
     let type = 'straight';
-    if (difficulty === 'easy') { if (roll < 0.12) {type = 'homing';} else if (roll < 0.22) {type = 'zigzag';} else if (stage >= 2 && roll > 0.9) {type = 'fast';} }
-    else if (difficulty === 'normal') { if (roll < 0.32) {type = 'homing';} else if (roll < 0.48) {type = 'zigzag';} else if (roll < 0.68) {type = 'fast';} else if (stage >= 4 && roll > 0.78) {type = 'charger';} else if (stage >= 3 && roll > 0.86) {type = 'shooter';} }
-    else { if (roll < 0.42) {type = 'homing';} else if (roll < 0.58) {type = 'zigzag';} else if (roll < 0.76) {type = 'fast';} else if (roll < 0.86) {type = 'big';} else if (stage >= 2 && roll > 0.78) {type = 'charger';} else if (stage >= 2) {type = 'shooter';} }
+    if (difficulty === 'easy') { if (roll < 0.12) { type = 'homing'; } else if (roll < 0.22) { type = 'zigzag'; } else if (stage >= 2 && roll > 0.9) { type = 'fast'; } }
+    else if (difficulty === 'normal') { if (roll < 0.32) { type = 'homing'; } else if (roll < 0.48) { type = 'zigzag'; } else if (roll < 0.68) { type = 'fast'; } else if (stage >= 4 && roll > 0.78) { type = 'charger'; } else if (stage >= 3 && roll > 0.86) { type = 'shooter'; } }
+    else { if (roll < 0.42) { type = 'homing'; } else if (roll < 0.58) { type = 'zigzag'; } else if (roll < 0.76) { type = 'fast'; } else if (roll < 0.86) { type = 'big'; } else if (stage >= 2 && roll > 0.78) { type = 'charger'; } else if (stage >= 2) { type = 'shooter'; } }
 
     const teleSize = randomEnemySize(type, stage, rand);
     const enemy = { x, y, dx, dy, r: teleSize, color: '#ef4444', type, speed: baseSpeed, life: 0, shape: chooseEnemyShape(type, stage), reason: 'telegraph' };
     enemy.safeTime = 0.45;
     const scaleFactor = 1 + (stage - 1) * 0.09 + Math.min(1, elapsed / 40) * 0.30;
     enemy.speed *= scaleFactor;
-    if (stage >= 2 && Math.random() < 0.18 && type === 'straight') {type = 'shooter';}
-    if (stage >= 2 && Math.random() < 0.12) {type = 'splitter';}
-    if (stage >= 1 && Math.random() < 0.08) {type = 'dasher';}
-    else if (stage >= 1 && Math.random() < 0.06) {type = 'phaser';}
-    if (stage >= 3 && Math.random() < 0.10) {type = 'charger';}
+    if (stage >= 2 && Math.random() < 0.18 && type === 'straight') { type = 'shooter'; }
+    if (stage >= 2 && Math.random() < 0.12) { type = 'splitter'; }
+    if (stage >= 1 && Math.random() < 0.08) { type = 'dasher'; }
+    else if (stage >= 1 && Math.random() < 0.06) { type = 'phaser'; }
+    if (stage >= 3 && Math.random() < 0.10) { type = 'charger'; }
 
     if (type === 'homing') { enemy.turnRate = rand(0.78, 1.22) * (1 + (stage - 1) * 0.08); enemy.homingTime = Math.max(0.45, 1.0 + Math.random() * 0.9 - (stage - 1) * 0.08); }
     if (type === 'shooter') { enemy.shootTimer = rand(0.35, 1.1); enemy.shootInterval = Math.max(0.28, 0.86 - Math.min(0.4, stage * 0.05)); enemy.color = '#7c3aed'; }
@@ -358,12 +360,12 @@ export function createTelegraphEnemy({
     }
     if (type === 'splitter') { enemy.phase = 1; enemy.phaseTimer = 0; enemy.color = '#ff7aa2'; }
     enemy.shape = chooseEnemyShape(type, stage);
-    if (type === 'zigzag') {enemy.shape = Math.random() < 0.5 ? 'square' : 'diamond';}
-    if (type === 'fast') {enemy.shape = 'triangle';}
-    if (type === 'big') {enemy.shape = 'hex';}
-    if (type === 'shooter') {enemy.shape = 'diamond';}
-    if (type === 'charger') {enemy.shape = 'hex';}
-    if (type === 'splitter' && !enemy.reason) {enemy.reason = 'telegraph';}
+    if (type === 'zigzag') { enemy.shape = Math.random() < 0.5 ? 'square' : 'diamond'; }
+    if (type === 'fast') { enemy.shape = 'triangle'; }
+    if (type === 'big') { enemy.shape = 'hex'; }
+    if (type === 'shooter') { enemy.shape = 'diamond'; }
+    if (type === 'charger') { enemy.shape = 'hex'; }
+    if (type === 'splitter' && !enemy.reason) { enemy.reason = 'telegraph'; }
     // Ensure the enemy object reflects any type changes made above
     enemy.type = type;
     return enemy;
