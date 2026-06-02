@@ -77,6 +77,9 @@ body.game-running canvas {
 	box-shadow: 0 6px 16px rgba(2, 6, 23, 0.45);
 	min-width: 260px;
 	max-width: 420px;
+    /* ensure overlay content can scroll if viewport is too small */
+    max-height: calc(100vh - 48px);
+    overflow: auto;
 	/* keep overlay content interactive even when outer overlay is pointer-none */
 	pointer-events: auto;
 	cursor: default;
@@ -112,19 +115,22 @@ body.game-running canvas {
 }
 
 .tutorial-progress {
-	height: 8px;
+	height: 10px;
 	border-radius: 999px;
 	overflow: hidden;
-	background: rgba(255, 255, 255, 0.05);
+	background: rgba(255, 255, 255, 0.08);
 	margin: 8px 0 14px;
+	box-shadow: inset 0 1px 0 rgba(255,255,255,0.02);
 }
 
 #tutorial-progress-fill {
-	height: 100%;
-	width: 0%;
-	border-radius: 999px;
-	background: linear-gradient(90deg, #2dd4bf, #60a5fa, #fb7185);
-	transition: width 240ms ease;
+    height: 100%;
+    width: 0%;
+    min-width: 6px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2dd4bf, #60a5fa, #fb7185);
+    transition: width 240ms ease, opacity 160ms ease;
+    box-shadow: 0 2px 8px rgba(45,212,191,0.08);
 }
 
 .tutorial-body {
@@ -491,17 +497,7 @@ body.game-running canvas {
 	color: #cfe9ff
 }
 
-/* tip box shown in HUD */
-#tip {
-	font-size: 13px;
-	padding: 6px 10px;
-	border-radius: 8px;
-	background: rgba(255, 255, 255, 0.02);
-	border: 1px solid rgba(255, 255, 255, 0.03);
-	color: #dff3ff;
-	max-width: 360px;
-	text-align: left
-}
+/* legacy tip styles removed — HUD tip element moved/removed */
 
 /* telegraph marker */
 .telegraph {
@@ -696,7 +692,10 @@ body.game-running canvas {
 #ui {
 	left: 10px;
 	top: 8px;
-	gap: 4px
+	gap: 4px;
+	/* remove the centering transform used in the larger layout so
+	   the compact HUD stays anchored to the top-left */
+	transform: none;
 }
 
 #ui h1 {

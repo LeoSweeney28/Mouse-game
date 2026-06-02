@@ -50,13 +50,12 @@ const startBtn = document.getElementById('startBtn');
 // Only wire real difficulty controls; other .diff-btn elements (cursor/settings buttons)
 // must not trigger difficulty-change handlers.
 const diffBtns = Array.from(document.querySelectorAll('.diff-btn[data-diff]'));
-const tipEl = document.getElementById('tip');
-// static HUD tip (moved from start overlay)
-if (tipEl) { tipEl.textContent = 'Tip: static obstacles stay longer but are easier to avoid.'; }
+// tip element removed from DOM; no static HUD tip to set
 
 const state = createGameState({ settings, bestScore: Number(localStorage.getItem('md_best') || 0) });
 let width = state.width, height = state.height;
 function resize() {
+  // Use the actual current viewport size and a safe devicePixelRatio value
   width = window.innerWidth;
   height = window.innerHeight;
   state.width = width;
@@ -69,14 +68,31 @@ function resize() {
   state.drawPlayerY = state.player.y;
   state.mouse.x = state.player.x;
   state.mouse.y = state.player.y;
-  canvas.width = width * devicePixelRatio;
-  canvas.height = height * devicePixelRatio;
-  canvas.style.width = width + 'px';
-  canvas.style.height = height + 'px';
-  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+  if (canvas) {
+    canvas.width = Math.max(1, Math.floor(width * dpr));
+    canvas.height = Math.max(1, Math.floor(height * dpr));
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+  }
+  if (ctx && typeof ctx.setTransform === 'function') {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
 }
-window.addEventListener('resize', resize);
+// debounce resize to avoid layout thrash during continuous resizes
+let __resizeTimer = null;
+function __onResizeDebounced() {
+  if (__resizeTimer) { clearTimeout(__resizeTimer); }
+  __resizeTimer = setTimeout(() => { __resizeTimer = null; try { resize(); } catch (e) { void e; } }, 120);
+}
+window.addEventListener('resize', __onResizeDebounced);
 resize();
+
+// pause game automatically when the page loses focus or becomes hidden
+try {
+  window.addEventListener('blur', () => { try { if (state.running && !state.paused) { setPaused(true); } } catch (e) { void e; } });
+  document.addEventListener('visibilitychange', () => { try { if (document.hidden && state.running && !state.paused) { setPaused(true); } } catch (e) { void e; } });
+} catch (e) { /* ignore in non-browser environments */ }
 
 const player = state.player;
 const mouse = state.mouse;
@@ -338,6 +354,7 @@ function resetRunState() {
   state.debugInvulnerable = false;
   state.debugPathLines = false;
   state.paused = false;
+  state.autoPaused = false; // true when pause was triggered by blur/visibility auto-pause
   state.running = false;
   if (scoreEl) { scoreEl.textContent = 'Score: 0'; }
   if (multEl) { multEl.textContent = 'Multiplier: x1'; }
@@ -370,6 +387,12 @@ function returnToMainMenu() {
   if (tutorial && tutorial.close) { tutorial.close(); }
   if (startScreen) { startScreen.classList.remove('hidden'); }
   updateDebugPanel();
+  // ensure the canvas is redrawn immediately to reflect cleared state
+  try {
+    if (ctx && typeof renderGame === 'function') { renderGame(ctx); }
+    if (typeof pausedBadge !== 'undefined' && pausedBadge) { pausedBadge.remove(); pausedBadge = null; }
+    const bf = document.getElementById('boss-spawn-flash'); if (bf) { bf.classList.add('boss-spawn-hidden'); }
+  } catch (e) { void e; }
 }
 
 function setGameCursorVisible(running) {
@@ -409,6 +432,7 @@ const renderGame = createRenderGame({
 let pausedBadge = null;
 function setPaused(v) {
   state.paused = v;
+  if (!v) { state.autoPaused = false; }
   if (state.paused) {
     if (!pausedBadge) { pausedBadge = document.createElement('div'); pausedBadge.className = 'paused-badge'; pausedBadge.textContent = 'PAUSED'; document.body.appendChild(pausedBadge); }
   } else {
@@ -608,6 +632,17 @@ function endGame() {
   if (restartBtn) { restartBtn.style.display = 'inline-block'; }
   if (state.score > best) { best = state.score; localStorage.setItem('md_best', best); if (bestEl) { bestEl.textContent = 'Best: ' + best; } }
   updateDebugPanel();
+  // keep arena visuals (enemies/telegraphs/obstacles) visible on Game Over
+  // but ensure any active/pending boss is removed so boss visuals don't linger
+  try {
+    state.bossActive = false;
+    state.boss = null;
+    state.bossTimer = 0;
+    state.bossPending = false;
+    state.bossPendingTimer = 0;
+    state.bossSpawnTele = null;
+    const bf = document.getElementById('boss-spawn-flash'); if (bf) { bf.classList.add('boss-spawn-hidden'); }
+  } catch (e) { void e; }
 }
 
 // difficulty selector wiring
