@@ -6,7 +6,7 @@ export const settings = {
     obstacleTeleTime: 900,
     obstacleLifeBase: 3.8,
     obstacleBaseInterval: 6,
-    enemyMax: 20,
+    enemyMax: 25,
     maxStage: 20
 };
 

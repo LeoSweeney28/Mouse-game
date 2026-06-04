@@ -6,8 +6,8 @@ export function createRenderGame({
   enemyDebugText,
   renderEnemyHitbox,
   renderObstacleHitbox
-}){
-  function drawProjectedPath(ctx, entity, width, height){
+}) {
+  function drawProjectedPath(ctx, entity, width, height) {
     const baseSpeed = Math.max(12, entity.speed || entity.dashSpeed || 120);
     let dirX = typeof entity.dx === 'number' ? entity.dx : 0;
     let dirY = typeof entity.dy === 'number' ? entity.dy : 0;
@@ -21,9 +21,9 @@ export function createRenderGame({
 
     ctx.beginPath();
     ctx.moveTo(px, py);
-    for(let i = 0; i < steps; i++){
+    for (let i = 0; i < steps; i++) {
       const t = (i + 1) * stepDt;
-      if(entity.type === 'zigzag'){
+      if (entity.type === 'zigzag') {
         const perpX = -dirY;
         const perpY = dirX;
         const phase = (entity.phase || 0) + (entity.freq || 5.5) * t;
@@ -34,77 +34,77 @@ export function createRenderGame({
         let moveX = dirX;
         let moveY = dirY;
         let speed = baseSpeed;
-        if(entity.type === 'charger' && entity.warnTimer > 0){
+        if (entity.type === 'charger' && entity.warnTimer > 0) {
           moveX = entity.chargeDx || moveX;
           moveY = entity.chargeDy || moveY;
           speed *= 0.12;
         }
-        if(entity.type === 'dasher' && entity.dashing){
+        if (entity.type === 'dasher' && entity.dashing) {
           speed = Math.max(speed, entity.dashSpeed || speed * 2.3);
         }
         const dLen = Math.hypot(moveX, moveY) || 1;
         px += (moveX / dLen) * speed * stepDt;
         py += (moveY / dLen) * speed * stepDt;
       }
-      if(px < -120 || px > width + 120 || py < -120 || py > height + 120){ break; }
+      if (px < -120 || px > width + 120 || py < -120 || py > height + 120) { break; }
       ctx.lineTo(px, py);
     }
     ctx.stroke();
   }
 
-  return function render(ctx){
+  return function render(ctx) {
     const width = state.width;
     const height = state.height;
 
-    const g = ctx.createLinearGradient(0,0,0,height);
-    g.addColorStop(0,'#021029');
-    g.addColorStop(1,'#071028');
+    const g = ctx.createLinearGradient(0, 0, 0, height);
+    g.addColorStop(0, '#021029');
+    g.addColorStop(1, '#071028');
     ctx.fillStyle = g;
-    ctx.fillRect(0,0,width,height);
+    ctx.fillRect(0, 0, width, height);
 
     ctx.fillStyle = 'rgba(255,255,255,0.02)';
-    for(let i=0;i<40;i++){
-      const sx = (i*73 + Date.now()/20) % width;
-      const sy = (i*97 + Date.now()/37) % height;
-      ctx.fillRect(sx, sy, 1,1);
+    for (let i = 0; i < 40; i++) {
+      const sx = (i * 73 + Date.now() / 20) % width;
+      const sy = (i * 97 + Date.now() / 37) % height;
+      ctx.fillRect(sx, sy, 1, 1);
     }
 
-    for(let i = state.particles.length-1; i>=0; i--){
+    for (let i = state.particles.length - 1; i >= 0; i--) {
       const p = state.particles[i];
       p.x += p.vx; p.y += p.vy; p.life -= 1;
-      ctx.globalAlpha = Math.max(0, p.life/ p.maxLife);
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
-      if(p.life <= 0) {state.particles.splice(i,1);}
+      if (p.life <= 0) { state.particles.splice(i, 1); }
     }
 
-    for(const t of state.telegraphs){
-      const a = Math.max(0.12, t.t/1000);
+    for (const t of state.telegraphs) {
+      const a = Math.max(0.12, t.t / 1000);
       ctx.globalAlpha = 0.9 * a;
       ctx.fillStyle = 'rgba(255,200,90,0.9)';
       ctx.beginPath();
-      if(t.side===0){ ctx.moveTo(6, t.y); ctx.lineTo(22, t.y-10); ctx.lineTo(22, t.y+10); }
-      else if(t.side===1){ ctx.moveTo(width-6, t.y); ctx.lineTo(width-22, t.y-10); ctx.lineTo(width-22, t.y+10); }
-      else if(t.side===2){ ctx.moveTo(t.x,6); ctx.lineTo(t.x-10,22); ctx.lineTo(t.x+10,22); }
-      else { ctx.moveTo(t.x,height-6); ctx.lineTo(t.x-10,height-22); ctx.lineTo(t.x+10,height-22); }
+      if (t.side === 0) { ctx.moveTo(6, t.y); ctx.lineTo(22, t.y - 10); ctx.lineTo(22, t.y + 10); }
+      else if (t.side === 1) { ctx.moveTo(width - 6, t.y); ctx.lineTo(width - 22, t.y - 10); ctx.lineTo(width - 22, t.y + 10); }
+      else if (t.side === 2) { ctx.moveTo(t.x, 6); ctx.lineTo(t.x - 10, 22); ctx.lineTo(t.x + 10, 22); }
+      else { ctx.moveTo(t.x, height - 6); ctx.lineTo(t.x - 10, height - 22); ctx.lineTo(t.x + 10, height - 22); }
       ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
     }
 
-    for(const t of state.obstacleTelegraphs){
+    for (const t of state.obstacleTelegraphs) {
       const teleDur = settings.obstacleTeleTime || 520;
       const prog = Math.min(1, Math.max(0, 1 - (t.t / teleDur)));
       const easedProg = easeInOutCubic(prog);
       const fillAlpha = 0.12 + easedProg * 0.78;
       ctx.globalAlpha = fillAlpha;
       ctx.fillStyle = t.color || 'rgba(255,120,120,0.9)';
-      if(t.shape === 'rect-h' || t.shape === 'bar' || t.shape === 'rect-v' || t.shape === 'square'){
-        ctx.fillRect(t.x - t.w/2, t.y - t.h/2, t.w, t.h);
+      if (t.shape === 'rect-h' || t.shape === 'bar' || t.shape === 'rect-v' || t.shape === 'square') {
+        ctx.fillRect(t.x - t.w / 2, t.y - t.h / 2, t.w, t.h);
       } else {
-        ctx.beginPath(); ctx.arc(t.x, t.y, 18, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(t.x, t.y, 18, 0, Math.PI * 2); ctx.fill();
       }
       const warnThresholdMs = teleDur;
-      if(t.t < warnThresholdMs){
+      if (t.t < warnThresholdMs) {
         ctx.save();
         const p = Math.min(1, Math.max(0, 1 - (t.t / warnThresholdMs)));
         const eased = easeInOutCubic(p);
@@ -112,10 +112,10 @@ export function createRenderGame({
         ctx.globalAlpha = warnAlpha;
         ctx.strokeStyle = 'rgba(255,255,255,0.95)';
         ctx.lineWidth = 2;
-        ctx.setLineDash([8,6]);
-        if(t.shape === 'rect-h' || t.shape === 'bar' || t.shape === 'rect-v' || t.shape === 'square'){
-          ctx.strokeRect(t.x - t.w/2 - 4, t.y - t.h/2 - 4, t.w + 8, t.h + 8);
-        } else { ctx.beginPath(); ctx.arc(t.x, t.y, 22, 0, Math.PI*2); ctx.stroke(); }
+        ctx.setLineDash([8, 6]);
+        if (t.shape === 'rect-h' || t.shape === 'bar' || t.shape === 'rect-v' || t.shape === 'square') {
+          ctx.strokeRect(t.x - t.w / 2 - 4, t.y - t.h / 2 - 4, t.w + 8, t.h + 8);
+        } else { ctx.beginPath(); ctx.arc(t.x, t.y, 22, 0, Math.PI * 2); ctx.stroke(); }
         ctx.setLineDash([]);
         ctx.restore();
       }
@@ -123,7 +123,7 @@ export function createRenderGame({
     }
 
     // boss spawn telegraph (draw where the boss will appear while pending)
-    if(state.bossPending && state.bossSpawnTele){
+    if (state.bossPending && state.bossSpawnTele) {
       const bt = state.bossSpawnTele;
       const total = bt.dur || 1.0;
       const remaining = Math.max(0, state.bossPendingTimer || 0);
@@ -134,15 +134,15 @@ export function createRenderGame({
       ctx.globalAlpha = fillAlpha;
       ctx.fillStyle = 'rgba(255,140,80,0.55)';
       // draw a soft filled circle to indicate area
-      ctx.beginPath(); ctx.arc(bt.x, bt.y, bt.r * 0.42, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bt.x, bt.y, bt.r * 0.42, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1;
       // draw dotted outline that becomes more visible as time passes
       ctx.save();
       ctx.globalAlpha = 0.12 + eased * 0.45;
       ctx.strokeStyle = 'rgba(255,255,255,0.78)';
       ctx.lineWidth = 2;
-      ctx.setLineDash([8,10]);
-      ctx.beginPath(); ctx.arc(bt.x, bt.y, bt.r * 0.48 + eased * 6, 0, Math.PI*2); ctx.stroke();
+      ctx.setLineDash([8, 10]);
+      ctx.beginPath(); ctx.arc(bt.x, bt.y, bt.r * 0.48 + eased * 6, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
       // small pulsing crosshair center
@@ -154,7 +154,7 @@ export function createRenderGame({
       ctx.restore();
     }
 
-    for(const o of state.obstacles){
+    for (const o of state.obstacles) {
       const teleSec = (settings.obstacleTeleTime || 360) / 1000;
       const fadeDur = Math.max(1.2, teleSec * 1.35);
       const maxLife = o.maxLife || Math.max(1, settings.obstacleLifeBase || 1.6);
@@ -166,45 +166,91 @@ export function createRenderGame({
       const alphaFade = Math.min(1, Math.max(fadeIn, fadeOut));
       ctx.globalAlpha = Math.max(0.12, alphaFade);
       ctx.fillStyle = o.color || '#ff6b6b';
-      if(o.shape === 'rect-h' || o.shape === 'bar' || o.shape === 'rect-v' || o.shape === 'square'){
-        ctx.fillRect(o.x - o.w/2, o.y - o.h/2, o.w, o.h);
+      if (o.shape === 'rect-h' || o.shape === 'bar' || o.shape === 'rect-v' || o.shape === 'square') {
+        ctx.fillRect(o.x - o.w / 2, o.y - o.h / 2, o.w, o.h);
       } else {
-        ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2); ctx.fill();
       }
       const despawnWarn = 1.0;
-      if(o.life < despawnWarn){
+      if (o.life < despawnWarn) {
         ctx.save();
         const p = Math.max(0, 1 - (o.life / despawnWarn));
         const eased = easeInOutCubic(Math.min(1, Math.max(0, p)));
         ctx.globalAlpha = 0.18 + eased * 0.82;
         ctx.strokeStyle = 'rgba(255,255,255,0.95)';
         ctx.lineWidth = 2;
-        ctx.setLineDash([8,6]);
-        if(o.shape === 'rect-h' || o.shape === 'bar' || o.shape === 'rect-v' || o.shape === 'square'){
-          ctx.strokeRect(o.x - o.w/2 - 4, o.y - o.h/2 - 4, o.w + 8, o.h + 8);
-        } else { ctx.beginPath(); ctx.arc(o.x, o.y, (o.r || 16) + 6, 0, Math.PI*2); ctx.stroke(); }
+        ctx.setLineDash([8, 6]);
+        if (o.shape === 'rect-h' || o.shape === 'bar' || o.shape === 'rect-v' || o.shape === 'square') {
+          ctx.strokeRect(o.x - o.w / 2 - 4, o.y - o.h / 2 - 4, o.w + 8, o.h + 8);
+        } else { ctx.beginPath(); ctx.arc(o.x, o.y, (o.r || 16) + 6, 0, Math.PI * 2); ctx.stroke(); }
         ctx.setLineDash([]);
         ctx.restore();
       }
       ctx.globalAlpha = 1;
     }
 
-    if(state.debugMode){
-      for(const t of state.obstacleTelegraphs){ renderObstacleHitbox(ctx, t); }
-      for(const o of state.obstacles){ renderObstacleHitbox(ctx, o); }
-      if(state.bossActive && state.boss){ renderEnemyHitbox(ctx, state.boss); }
+    if (state.debugMode) {
+      for (const t of state.obstacleTelegraphs) { renderObstacleHitbox(ctx, t); }
+      for (const o of state.obstacles) { renderObstacleHitbox(ctx, o); }
+      if (state.bossActive && state.boss) { renderEnemyHitbox(ctx, state.boss); }
     }
 
-    if(state.debugMode && state.debugPathLines){
+    // Boss PU pulse telegraph (generic shared indicator)
+    if (state.bossActive && state.boss && state.boss.pulseActive) {
+      const p = state.boss;
+      const now = Date.now();
+
+      // match the “pulse ring” style used elsewhere: dashed ring + center glow, driven by sin.
+      const prog = (p.pulseTimer || 0) / Math.max(0.0001, p.pulseLeadTime || 0.22);
+      const lead01 = 1 - Math.min(1, Math.max(0, prog));
+      const eased = easeInOutCubic(lead01);
+
+      const flicker = Math.abs(Math.sin(now / 120));
+      const ringBase = Math.max(26, p.r * 0.65);
+      const ringR = ringBase + eased * (p.r * 0.55);
+      const ringAlpha = 0.18 + eased * 0.35 + flicker * 0.18;
+
+      ctx.save();
+      ctx.globalAlpha = ringAlpha;
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.92)';
+      ctx.lineWidth = 2.8;
+      ctx.setLineDash([9, 7]);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // center glow pulse
+      ctx.globalAlpha = Math.min(1, ringAlpha * 0.95);
+      ctx.fillStyle = 'rgba(255, 160, 80, 0.20)';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(18, p.r * (0.25 + eased * 0.25)) + flicker * 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // tiny cross tick for extra clarity (like other pulse UI)
+      ctx.globalAlpha = 0.55 * (0.4 + 0.6 * flicker);
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 6, p.y); ctx.lineTo(p.x + 6, p.y);
+      ctx.moveTo(p.x, p.y - 6); ctx.lineTo(p.x, p.y + 6);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+
+
+    if (state.debugMode && state.debugPathLines) {
       const now = Date.now();
       ctx.save();
-      for(const e of state.enemies){
+      for (const e of state.enemies) {
         ctx.save();
         ctx.lineWidth = 1.4;
         ctx.setLineDash([8, 6]);
         ctx.strokeStyle = 'rgba(125, 211, 252, 0.56)';
         ctx.globalAlpha = 1;
-        if(e.type === 'shooter'){
+        if (e.type === 'shooter') {
           const shotWindow = Math.max(0.18, e.shootInterval || 1);
           const phase = 1 - Math.min(1, Math.max(0, (e.shootTimer || 0) / shotWindow));
           const pulse = 0.35 + 0.65 * Math.abs(Math.sin(now / 120));
@@ -216,9 +262,9 @@ export function createRenderGame({
           ctx.beginPath();
           ctx.arc(e.x, e.y, e.r + 7 + phase * 5, 0, Math.PI * 2);
           ctx.stroke();
-        } else if(e.type === 'phaser'){
+        } else if (e.type === 'phaser') {
           const phasePulse = 0.30 + 0.70 * Math.abs(Math.sin((now / 180) + (e.phaseTimer || 0) * 5));
-          if(e.visible){
+          if (e.visible) {
             ctx.setLineDash([10, 5]);
             ctx.strokeStyle = 'rgba(196, 181, 253, 0.86)';
             ctx.globalAlpha = 0.28 + phasePulse * 0.58;
@@ -235,7 +281,7 @@ export function createRenderGame({
         drawProjectedPath(ctx, e, width, height);
         ctx.restore();
       }
-      if(state.bossActive && state.boss){
+      if (state.bossActive && state.boss) {
         ctx.save();
         ctx.lineWidth = 1.6;
         ctx.setLineDash([10, 6]);
@@ -253,42 +299,43 @@ export function createRenderGame({
     ctx.rotate(state.drawPlayerAngle);
     ctx.scale(state.drawPlayerScale, state.drawPlayerScale);
     ctx.fillStyle = state.player.color;
-    if(state.cursorShape === 'circle'){
-      ctx.beginPath(); ctx.arc(0,0, drawR, 0, Math.PI*2); ctx.fill();
+    if (state.cursorShape === 'circle') {
+      ctx.beginPath(); ctx.arc(0, 0, drawR, 0, Math.PI * 2); ctx.fill();
     } else {
       ctx.fillRect(-drawR, -drawR, drawR * 2, drawR * 2);
     }
     ctx.restore();
-    if(state.debugMode){
+    if (state.debugMode) {
       ctx.save();
       ctx.strokeStyle = 'rgba(255,255,255,0.9)';
       ctx.lineWidth = 1.6;
-      ctx.setLineDash([6,4]);
+      ctx.setLineDash([6, 4]);
       const scale = state.cursorScale || 1;
       const r = state.player.r * scale;
       ctx.strokeRect(state.player.x - r, state.player.y - r, r * 2, r * 2);
       ctx.setLineDash([]);
       ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-      ctx.beginPath(); ctx.moveTo(state.mouse.x-6, state.mouse.y); ctx.lineTo(state.mouse.x+6, state.mouse.y); ctx.moveTo(state.mouse.x, state.mouse.y-6); ctx.lineTo(state.mouse.x, state.mouse.y+6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(state.mouse.x - 6, state.mouse.y); ctx.lineTo(state.mouse.x + 6, state.mouse.y); ctx.moveTo(state.mouse.x, state.mouse.y - 6); ctx.lineTo(state.mouse.x, state.mouse.y + 6); ctx.stroke();
       ctx.restore();
     }
 
-    for(const e of state.enemies){
-      if(e.type === 'phaser'){
-        if(!e.visible){
+    for (const e of state.enemies) {
+      if (e.type === 'phaser') {
+        if (!e.visible) {
           ctx.save();
-          const pulse = 0.08 + 0.06 * Math.abs(Math.sin(Date.now() / 260));
+          // Make invisible phase easier to notice
+          const pulse = 0.30 + 0.25 * Math.abs(Math.sin(Date.now() / 240));
           ctx.globalAlpha = pulse;
-          ctx.strokeStyle = 'rgba(159,122,234,0.72)';
           ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, Math.PI*2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(205, 150, 255, 0.98)';
+          ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
         } else {
           ctx.save();
           ctx.fillStyle = e.color;
-          ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 2; ctx.stroke();
-          ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 12, 0, Math.PI*2); ctx.fillStyle = e.color; ctx.fill();
+          ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 12, 0, Math.PI * 2); ctx.fillStyle = e.color; ctx.fill();
           ctx.globalAlpha = 1;
           ctx.restore();
         }
@@ -296,7 +343,7 @@ export function createRenderGame({
       }
       ctx.fillStyle = e.color;
       ctx.beginPath();
-      if(e.type === 'charger' && e.warnTimer > 0){
+      if (e.type === 'charger' && e.warnTimer > 0) {
         const dx = (e.chargeDx || e.dx || 1);
         const dy = (e.chargeDy || e.dy || 0);
         const len = Math.hypot(dx, dy) || 1;
@@ -317,7 +364,7 @@ export function createRenderGame({
         ctx.lineTo(e.x + nx * total, e.y + ny * total);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.beginPath(); ctx.arc(e.x, e.y, Math.max(10, e.r + 8), 0, Math.PI*2); ctx.strokeStyle = 'rgba(34,211,238,0.28)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath(); ctx.arc(e.x, e.y, Math.max(10, e.r + 8), 0, Math.PI * 2); ctx.strokeStyle = 'rgba(34,211,238,0.28)'; ctx.lineWidth = 2; ctx.stroke();
         ctx.restore();
         ctx.globalAlpha = drawAlpha * 0.95;
         ctx.fillStyle = 'rgba(34,211,238,0.18)';
@@ -329,51 +376,51 @@ export function createRenderGame({
         ctx.fill();
         ctx.globalAlpha = 1;
       }
-      if(e.type === 'dasher' && e.warnTimer > 0){
-        const alphaPulse = 0.4 + 0.6 * Math.abs(Math.sin(Date.now() / Math.max(80, e.warnTimer*200)));
+      if (e.type === 'dasher' && e.warnTimer > 0) {
+        const alphaPulse = 0.4 + 0.6 * Math.abs(Math.sin(Date.now() / Math.max(80, e.warnTimer * 200)));
         const warnAlpha = Math.min(1, Math.max(0.08, (1 - e.warnTimer / e.warnDuration))) * alphaPulse;
         ctx.globalAlpha = warnAlpha;
         ctx.fillStyle = 'rgba(6,182,212,0.28)';
-        const len = Math.max(40, e.r * 6 + (1 - e.warnTimer/e.warnDuration)*40);
+        const len = Math.max(40, e.r * 6 + (1 - e.warnTimer / e.warnDuration) * 40);
         const dirX = e.dx || 1, dirY = e.dy || 0;
         const perpX = -dirY, perpY = dirX;
         const cx = e.x + dirX * (e.r + 4);
         const cy = e.y + dirY * (e.r + 4);
         ctx.beginPath();
-        ctx.moveTo(cx + perpX * (e.r*0.6), cy + perpY * (e.r*0.6));
+        ctx.moveTo(cx + perpX * (e.r * 0.6), cy + perpY * (e.r * 0.6));
         ctx.lineTo(cx + dirX * len, cy + dirY * len);
-        ctx.lineTo(cx - perpX * (e.r*0.6), cy - perpY * (e.r*0.6));
+        ctx.lineTo(cx - perpX * (e.r * 0.6), cy - perpY * (e.r * 0.6));
         ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
-        ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fillStyle = e.color; ctx.fill();
-      } else if(e.shape === 'square'){
-        ctx.save(); ctx.translate(e.x,e.y); ctx.rotate((e.life||0)*0.6); ctx.fillRect(-e.r,-e.r,e.r*2,e.r*2); ctx.restore();
-      } else if(e.shape === 'diamond'){
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fillStyle = e.color; ctx.fill();
+      } else if (e.shape === 'square') {
+        ctx.save(); ctx.translate(e.x, e.y); ctx.rotate((e.life || 0) * 0.6); ctx.fillRect(-e.r, -e.r, e.r * 2, e.r * 2); ctx.restore();
+      } else if (e.shape === 'diamond') {
         ctx.moveTo(e.x, e.y - e.r);
         ctx.lineTo(e.x + e.r, e.y);
         ctx.lineTo(e.x, e.y + e.r);
         ctx.lineTo(e.x - e.r, e.y);
         ctx.closePath(); ctx.fill();
-      } else if(e.shape === 'triangle' || e.type === 'splitter'){
+      } else if (e.shape === 'triangle' || e.type === 'splitter') {
         ctx.moveTo(e.x + e.r, e.y);
-        ctx.lineTo(e.x - e.r*0.9, e.y - e.r*0.85);
-        ctx.lineTo(e.x - e.r*0.9, e.y + e.r*0.85);
+        ctx.lineTo(e.x - e.r * 0.9, e.y - e.r * 0.85);
+        ctx.lineTo(e.x - e.r * 0.9, e.y + e.r * 0.85);
         ctx.closePath(); ctx.fill();
-      } else if(e.shape === 'hex'){
+      } else if (e.shape === 'hex') {
         ctx.moveTo(e.x + e.r, e.y);
-        for(let k=1;k<6;k++){
-          const ang = (Math.PI*2/6)*k;
-          ctx.lineTo(e.x + Math.cos(ang)*e.r, e.y + Math.sin(ang)*e.r);
+        for (let k = 1; k < 6; k++) {
+          const ang = (Math.PI * 2 / 6) * k;
+          ctx.lineTo(e.x + Math.cos(ang) * e.r, e.y + Math.sin(ang) * e.r);
         }
         ctx.closePath(); ctx.fill();
-      } else if(e.type === 'shooter'){
-        ctx.arc(e.x, e.y, e.r, 0, Math.PI*2);
+      } else if (e.type === 'shooter') {
+        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.beginPath(); ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=1.2; ctx.stroke();
+        ctx.beginPath(); ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1.2; ctx.stroke();
       } else {
-        ctx.arc(e.x, e.y, e.r, 0, Math.PI*2);
+        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
         ctx.fill();
       }
-      if(state.debugMode){
+      if (state.debugMode) {
         const label = enemyDebugText(e, roundVal);
         ctx.save();
         ctx.font = '11px system-ui, sans-serif';
@@ -398,14 +445,14 @@ export function createRenderGame({
       }
     }
 
-    if(state.bossActive && state.boss){
+    if (state.bossActive && state.boss) {
       ctx.save();
       ctx.translate(state.boss.x, state.boss.y);
       ctx.rotate(Math.sin(state.boss.jitter) * 0.25);
       ctx.fillStyle = state.boss.color;
       ctx.beginPath();
       ctx.moveTo(0, -state.boss.r);
-      for(let k=1;k<6;k++){
+      for (let k = 1; k < 6; k++) {
         const ang = (Math.PI * 2 / 6) * k;
         const wobble = 1 + Math.sin(state.boss.jitter + k) * 0.08;
         ctx.lineTo(Math.cos(ang) * state.boss.r * wobble, Math.sin(ang) * state.boss.r * wobble);
@@ -423,6 +470,6 @@ export function createRenderGame({
       ctx.restore();
     }
 
-    for(const b of state.bullets){ ctx.beginPath(); ctx.fillStyle = b.color; ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.fill(); }
+    for (const b of state.bullets) { ctx.beginPath(); ctx.fillStyle = b.color; ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); }
   };
 }

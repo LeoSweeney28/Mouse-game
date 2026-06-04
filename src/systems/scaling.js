@@ -32,22 +32,40 @@ export function stageProgress(stage, maxStage){
 // Central wave profile driven by stage progress, max stage, and selected difficulty.
 export function waveDifficulty(stage, maxStage, difficulty = 'normal'){
   const p = stageProgress(stage, maxStage);
-  const diffSpawn = difficulty === 'easy' ? 0.88 : (difficulty === 'hard' ? 1.22 : 1.0);
-  const diffSpeed = difficulty === 'easy' ? 0.85 : (difficulty === 'hard' ? 1.22 : 1.0);
-  const diffBoss = difficulty === 'easy' ? 1.15 : (difficulty === 'hard' ? 0.78 : 1.0);
+
+  // Normalize once so downstream mapping is predictable.
+  const d = String(difficulty ?? 'normal').toLowerCase();
+
+  // Difficulty multipliers (tuned constants).
+  const multipliers = {
+    easy: { spawn: 0.88, speed: 0.85, boss: 1.15, chaos: 0.7 },
+    // Normal: slightly harder than before (more frequent pressure + a bit more chaos)
+    normal: { spawn: 1.08, speed: 1.08, boss: 0.98, chaos: 1.06 },
+    // Hard: noticeably harder (faster scaling + more chaos + tighter pacing)
+    hard: { spawn: 1.35, speed: 1.35, boss: 0.72, chaos: 1.28 }
+  };
+
+  const m = multipliers[d] || multipliers.normal;
+
+  // Named constants to avoid burying tuning numbers in expressions.
+  const SPAWN_DECAY_BASE = 8;
+  const SPAWN_DECAY_RANGE = 22;
+  const PASSIVE_SPEED_BASE = 0.010;
+  const PASSIVE_SPEED_RANGE = 0.030;
 
   return {
     progress: p,
     // How quickly spawn interval decays each second during non-boss waves.
-    spawnDecayPerSec: (8 + p * 22) * diffSpawn,
+    spawnDecayPerSec: (SPAWN_DECAY_BASE + p * SPAWN_DECAY_RANGE) * m.spawn,
     // Passive speed gain while no stage-ease is running.
-    passiveSpeedGrowth: (0.010 + p * 0.030) * diffSpeed,
+    passiveSpeedGrowth: (PASSIVE_SPEED_BASE + p * PASSIVE_SPEED_RANGE) * m.speed,
     // Chance for extra chaos spawns as stage progresses.
-    chaosChance: (0.004 + p * 0.020) * (difficulty === 'easy' ? 0.7 : (difficulty === 'hard' ? 1.2 : 1.0)),
+    chaosChance: (0.004 + p * 0.020) * m.chaos,
     extraSpawnChance: Math.min(0.85, 0.08 + p * 0.62),
     // Obstacle spawn interval tightening multiplier.
     obstacleIntervalScale: 1 - p * 0.48,
     // Boss warning duration gets shorter as players progress.
-    bossWarningTime: Math.max(2.4, (6.2 - p * 2.8) * diffBoss)
+    bossWarningTime: Math.max(2.4, (6.2 - p * 2.8) * m.boss)
   };
 }
+

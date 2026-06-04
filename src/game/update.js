@@ -1,3 +1,4 @@
+
 import { easeInOutCubic, lerp, rand, squareCircleHit } from '../core/utils.js';
 import { waveDifficulty } from '../systems/scaling.js';
 
@@ -25,11 +26,15 @@ export function createUpdateGame({
     const playerInvulnerable = state.debugMode && state.debugInvulnerable;
 
     const { player, mouse } = state;
-    const scaledR = (player.r || 12) * (state.cursorScale || 1);
+    const width = state.width;
+    const height = state.height;
+    const cursorScale = state.cursorScale || 1;
+    const scaledR = (player.r || 12) * cursorScale;
+
     player.prevX = player.x;
     player.prevY = player.y;
-    player.x = Math.max(scaledR, Math.min(state.width - scaledR, mouse.x));
-    player.y = Math.max(scaledR, Math.min(state.height - scaledR, mouse.y));
+    player.x = Math.max(scaledR, Math.min(width - scaledR, mouse.x));
+    player.y = Math.max(scaledR, Math.min(height - scaledR, mouse.y));
     player.vx = (player.x - player.prevX) / Math.max(0.0001, dt);
     player.vy = (player.y - player.prevY) / Math.max(0.0001, dt);
 
@@ -67,28 +72,41 @@ export function createUpdateGame({
           const desiredX = player.x - e.x;
           const desiredY = player.y - e.y;
           const len = Math.hypot(desiredX, desiredY) || 1;
-          const nx = desiredX / len, ny = desiredY / len;
+          const nx = desiredX / len;
+          const ny = desiredY / len;
 
-          // Follow phase: fully track player for homingTime, then gradually reduce steering over fadeDur
           if (e.life < homingTime + fadeDur) {
             let followFactor = 0;
             if (e.life < homingTime) { followFactor = 1; }
             else { followFactor = Math.max(0, 1 - (e.life - homingTime) / Math.max(0.0001, fadeDur)); }
-            const baseInfluence = 0.9; // how strongly the enemy can turn towards the player
-            const influence = Math.max(0.06, baseInfluence * followFactor);
-            const turn = Math.min(dt * (e.turnRate || 0.9) * influence, 0.6);
+
+            const baseInfluence = 1.0; // was 0.9
+            const influence = Math.max(0.09, baseInfluence * followFactor);
+
+            // Harder: bias homing toward the current cursor position more strongly as stage increases.
+            // This makes enemies feel more "aimed at you" rather than just drifting toward last-known player pos.
+            const cursorBias = Math.max(0, Math.min(1, cursorScale));
+            const stageHoming = Math.min(1.25, 1 + (state.stage - 1) * 0.035);
+            const cursorPressure = Math.max(0, Math.min(1, cursorBias * stageHoming));
+
+            // Slightly higher steering cap so late corrections still hit the cursor more reliably.
+            const turn = Math.min(dt * (e.turnRate || 0.9) * influence * (0.80 + cursorPressure * 0.30), 0.78);
+
             e.dx += (nx - e.dx) * turn;
             e.dy += (ny - e.dy) * turn;
-            const nlen = Math.hypot(e.dx, e.dy) || 1; e.dx /= nlen; e.dy /= nlen;
+            const nlen = Math.hypot(e.dx, e.dy) || 1;
+            e.dx /= nlen;
+            e.dy /= nlen;
           } else {
-            // homing finished — lock velocity and mark as straight-moving
             if (e.homingActive !== false) { e.homingActive = false; e.type = 'straight'; e.color = '#ef4444'; }
           }
 
           e.x += e.dx * e.speed * dt;
           e.y += e.dy * e.speed * dt;
-        } else if (e.type === 'zigzag') {
-          const perpX = -e.dy, perpY = e.dx;
+        } else if (e.type === 'zigzag') { 
+
+          const perpX = -e.dy;
+          const perpY = e.dx;
           e.phase += e.freq * dt;
           const stageBoost = 1 + Math.min(1, (state.stage - 1) * 0.08);
           const ampMultiplier = (e.amp || 28) / 12;
@@ -96,10 +114,8 @@ export function createUpdateGame({
           e.y += e.dy * e.speed * dt + perpY * Math.sin(e.phase) * ampMultiplier * stageBoost;
         } else if (e.type === 'orbit') {
           e.life = (e.life || 0) + dt;
-          const px = player.x;
-          const py = player.y;
-          const dxToPlayer = px - e.x;
-          const dyToPlayer = py - e.y;
+          const dxToPlayer = player.x - e.x;
+          const dyToPlayer = player.y - e.y;
           const distance = Math.hypot(dxToPlayer, dyToPlayer) || 1;
           const targetRadius = e.orbitRadius || 88;
           const radiusError = distance - targetRadius;
@@ -128,11 +144,13 @@ export function createUpdateGame({
           e.y += e.dy * e.speed * dt;
           e.shootTimer -= dt;
           if (e.shootTimer <= 0) {
-            const bx = e.x, by = e.y;
+            const bx = e.x;
+            const by = e.y;
             const leadTime = 0.18 + state.stage * 0.03;
             const targetX = player.x + player.vx * leadTime;
             const targetY = player.y + player.vy * leadTime;
-            const vx = (targetX - bx), vy = (targetY - by);
+            const vx = targetX - bx;
+            const vy = targetY - by;
             const speed = 220 + Math.random() * 60 + state.stage * 12;
             const burst = 1 + Math.floor(state.stage / 3);
             const spread = 0.14 + Math.min(0.5, state.stage * 0.02);
@@ -213,7 +231,7 @@ export function createUpdateGame({
           e.x += Math.cos(e.phaseTimer * 1.3) * wob * dt * 60;
           e.y += Math.sin(e.phaseTimer * 1.1) * wob * dt * 60;
         }
-        if (e.x < -120 || e.x > state.width + 120 || e.y < -120 || e.y > state.height + 120) {
+        if (e.x < -120 || e.x > width + 120 || e.y < -120 || e.y > height + 120) {
           spawnParticles(e.x, e.y, Math.max(6, Math.floor(e.r / 2)), e.color);
           state.enemies.splice(i, 1);
           state.survivedCount += 1;
@@ -223,6 +241,7 @@ export function createUpdateGame({
         }
       }
     }
+
 
     // If enemies are paused, skip boss progression and spawn scheduling as well
     if (!state.enemiesPaused) {
@@ -262,13 +281,143 @@ export function createUpdateGame({
             state.boss.dy /= len;
             state.boss.speed = (260 + state.boss.stageValue * 24) * (0.92 + state.boss.stageValue * 0.025) * state.speedMultiplier;
           }
-          state.boss.x += state.boss.dx * state.boss.speed * dt;
-          state.boss.y += state.boss.dy * state.boss.speed * dt;
-          const margin = state.boss.r + 12;
-          if (state.boss.x < margin) { state.boss.x = margin; state.boss.dx = Math.abs(state.boss.dx); }
-          if (state.boss.x > state.width - margin) { state.boss.x = state.width - margin; state.boss.dx = -Math.abs(state.boss.dx); }
-          if (state.boss.y < margin) { state.boss.y = margin; state.boss.dy = Math.abs(state.boss.dy); }
-          if (state.boss.y > state.height - margin) { state.boss.y = state.height - margin; state.boss.dy = -Math.abs(state.boss.dy); }
+          const b = state.boss;
+          const bossStage = b.stageValue || state.stage;
+
+          // Shared PU pulse telegraph: turns on briefly just before any boss ability fires.
+          // (Generic, single pulse indicator regardless of which ability.)
+
+
+          if (b.pulseActive) {
+            b.pulseTimer -= dt;
+            if (b.pulseTimer <= 0) {
+              b.pulseActive = false;
+              b.pulseTimer = 0;
+            }
+          }
+          // --- boss abilities ---
+
+
+          // Shield window (reduces jitter & makes movement feel more intentional)
+          if (b.shieldTimer > 0) {
+            b.shieldTimer = Math.max(0, b.shieldTimer - dt);
+            if (!b.shieldActive) { b.shieldActive = true; }
+          } else if (b.shieldActive) {
+            b.shieldActive = false;
+          }
+
+          // Burst ability: radial projectile pattern
+          b.burstTimer -= dt;
+          if (b.burstTimer <= 0) {
+            const burstCount = b.burstCount || (10 + Math.floor(bossStage / 2));
+            const speed = 190 + bossStage * 10;
+            const baseAng = (b.abilitySeed || 0) + (Math.random() * 0.45 - 0.225);
+            const spread = Math.PI * 2;
+            for (let bi = 0; bi < burstCount; bi++) {
+              const t01 = burstCount <= 1 ? 0 : bi / (burstCount - 1);
+              const ang = baseAng + t01 * spread;
+              state.bullets.push({
+                x: b.x,
+                y: b.y,
+                vx: Math.cos(ang) * speed,
+                vy: Math.sin(ang) * speed,
+                r: 4.25,
+                color: '#ffd972'
+              });
+            }
+            b.burstTimer = b.burstInterval;
+          }
+
+          // Aimed shots: multiple salvos toward cursor/player velocity
+          b.aimedTimer -= dt;
+          if (b.aimedTimer <= 0) {
+            const salvos = b.aimedSalvos || (1 + Math.floor(bossStage / 4));
+            const leadTime = 0.18 + bossStage * 0.02;
+            const targetX = player.x + player.vx * leadTime;
+            const targetY = player.y + player.vy * leadTime;
+            const vxTo = targetX - b.x;
+            const vyTo = targetY - b.y;
+            const len = Math.hypot(vxTo, vyTo) || 1;
+            const nx = vxTo / len;
+            const ny = vyTo / len;
+            const baseAng = Math.atan2(ny, nx);
+            const speed = 240 + bossStage * 12;
+            for (let s = 0; s < salvos; s++) {
+              const spread = 0.18 + bossStage * 0.01;
+              const ang = baseAng + (s - (salvos - 1) / 2) * (spread);
+              state.bullets.push({
+                x: b.x,
+                y: b.y,
+                vx: Math.cos(ang) * speed,
+                vy: Math.sin(ang) * speed,
+                r: 4.0,
+                color: '#fde68a'
+              });
+            }
+            b.aimedTimer = b.aimedInterval;
+          }
+
+          // Reposition dash: burst of speed in a new direction
+          b.dashTimer -= dt;
+          if (b.dashTimer <= 0 && b.shieldActive !== true) {
+            const ang = rand(0, Math.PI * 2);
+            b.dx = Math.cos(ang);
+            b.dy = Math.sin(ang);
+            const len = Math.hypot(b.dx, b.dy) || 1;
+            b.dx /= len;
+            b.dy /= len;
+            b.dashDuration = 0.22 + Math.max(0, bossStage * 0.008);
+            b.dashTimer = Math.max(0.95, b.dashTimer + (Math.max(1.2, 2.2 - bossStage * 0.05) * 1.0));
+          }
+
+          const dashMul = b.dashDuration > 0 ? b.dashSpeedMul : 1;
+          if (b.dashDuration > 0) {
+            b.dashDuration = Math.max(0, b.dashDuration - dt);
+          }
+
+          // Minion summon: spawn a couple of regular enemies near the boss
+          b.summonTimer -= dt;
+          if (b.summonTimer <= 0) {
+            const count = 2 + Math.floor(bossStage / 4);
+            for (let si = 0; si < count; si++) {
+              const ang = rand(0, Math.PI * 2);
+              const dist = 34 + rand(0, 26) + bossStage * 1.2;
+              const mx = Math.max(0 + 10, Math.min(state.width - 10, b.x + Math.cos(ang) * dist));
+              const my = Math.max(0 + 10, Math.min(state.height - 10, b.y + Math.sin(ang) * dist));
+              const type = si % 2 === 0 ? 'fast' : 'zigzag';
+              state.enemies.push({
+                x: mx,
+                y: my,
+                dx: Math.cos(ang),
+                dy: Math.sin(ang),
+                r: 10 + bossStage * 0.7,
+                color: si % 2 === 0 ? '#fb7185' : '#f43f5e',
+                type,
+                speed: (95 + bossStage * 7) * state.speedMultiplier,
+                life: 0,
+                shape: type === 'zigzag' ? (Math.random() < 0.5 ? 'square' : 'diamond') : 'triangle',
+                hp: 1,
+                reason: 'boss_summon',
+                phase: Math.random() * Math.PI * 2,
+                phaseTimer: 0,
+                safeTime: 0.45,
+                amp: 22 + bossStage * 2,
+                freq: 5 + Math.min(6, bossStage * 0.25),
+              });
+            }
+            b.summonTimer = b.summonTimer + Math.max(2.0, 3.1 - bossStage * 0.05);
+          }
+
+          // movement with optional dash speed multiplier
+          b.jitter += dt * (b.shieldActive ? 3.2 : 7);
+          b.x += b.dx * b.speed * dt * dashMul;
+          b.y += b.dy * b.speed * dt * dashMul;
+          const margin = b.r + 12;
+          if (b.x < margin) { b.x = margin; b.dx = Math.abs(b.dx); }
+          if (b.x > state.width - margin) { b.x = state.width - margin; b.dx = -Math.abs(b.dx); }
+          if (b.y < margin) { b.y = margin; b.dy = Math.abs(b.dy); }
+          if (b.y > state.height - margin) { b.y = state.height - margin; b.dy = -Math.abs(b.dy); }
+
           if (state.boss.life >= state.boss.duration) {
             endBossFight();
           }

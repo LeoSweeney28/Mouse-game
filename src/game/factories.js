@@ -16,11 +16,22 @@ export function createBoss({ stage, width, height, speedMultiplier, rand, bossCo
     if (typeof stage !== 'number' || typeof width !== 'number' || typeof height !== 'number' || typeof rand !== 'function' || typeof bossColor !== 'function') {
         throw new Error('Invalid arguments for createBoss');
     }
+
     const sizeBoost = stage * 6;
     const speedBoost = stage * 24;
     const r = 36 + sizeBoost;
+
     const x = typeof spawnX === 'number' ? spawnX : rand(120, Math.max(121, width - 120));
     const y = typeof spawnY === 'number' ? spawnY : rand(120, Math.max(121, height - 120));
+
+    // Boss abilities (simple deterministic state; actual firing is in update.js)
+    const abilitySeed = rand(0, Math.PI * 2);
+
+    // Boss stage length: increase with stage.
+    // Keep it bounded so it doesn't get too long on very high stages.
+    const baseBossDuration = 10;
+    const duration = Math.max(10, Math.min(18, baseBossDuration + (stage - 1) * 1.1));
+
     return {
         x,
         y,
@@ -30,12 +41,50 @@ export function createBoss({ stage, width, height, speedMultiplier, rand, bossCo
         speed: (260 + speedBoost) * (0.95 + stage * 0.03) * speedMultiplier,
         color: bossColor(stage),
         life: 0,
-        duration: 10,
+        duration,
+
+        // movement
         retargetTimer: 0.25,
         jitter: rand(0, Math.PI * 2),
-        stageValue: stage
+        stageValue: stage,
+
+        // abilities
+        abilitySeed,
+        phaseIndex: 0,
+        abilityCooldown: 0,
+
+        // Shared PU pulse (generic telegraph)
+        pulseActive: false,
+        pulseTimer: 0,
+        // lead time before an ability actually fires (seconds)
+        pulseLeadTime: Math.max(0.10, 0.22 - (stage - 1) * 0.01),
+
+        // radial burst
+        burstTimer: 0.6,
+        burstInterval: Math.max(1.1, 2.25 - stage * 0.06),
+        burstCount: 10 + Math.floor(stage / 2),
+
+        // aimed shots
+        aimedTimer: 0.35,
+        aimedInterval: Math.max(0.7, 1.55 - stage * 0.03),
+        aimedSalvos: 1 + Math.floor(stage / 4),
+
+        // reposition dash
+        dashTimer: Math.max(1.2, 2.2 - stage * 0.05),
+        dashDuration: 0,
+        dashSpeedMul: 2.2,
+
+        // shield window (purely visual / pacing; still prevents extra movement jitter)
+        shieldTimer: 0,
+        shieldActive: false,
+
+        // minion summon (spawns regular enemies nearby)
+        summonTimer: Math.max(2.0, 3.1 - stage * 0.05),
+        summonCooldown: 0,
     };
 }
+
+
 
 /**
  * Base enemy factory.
@@ -119,25 +168,31 @@ function createBaseEnemy({ type, reason, x, y, dx, dy, stage, speedMultiplier, e
 
 function chooseSpawnType({ difficulty, stage, stageBoost, roll }) {
     let type = 'straight';
+    // Bias toward non-homing patterns so most enemies just fly off initially.
+    // (Homing type triggers steering behavior in `src/game/update.js`.)
     if (difficulty === 'easy') {
-        if (roll < 0.10 + stageBoost * 0.08) { type = 'homing'; }
+        // More phaser on easy so players actually learn the pattern.
+        if (roll < 0.06 + stageBoost * 0.05) { type = 'homing'; }
         else if (roll < 0.20 + stageBoost * 0.08) { type = 'zigzag'; }
-        else if (roll < 0.25 + stageBoost * 0.04) { type = 'phaser'; }
+        else if (roll < 0.34 + stageBoost * 0.06) { type = 'phaser'; }
         else if (stage >= 4 && roll > 0.87) { type = 'orbit'; }
         else if (stage >= 3 && roll > 0.94) { type = 'fast'; }
     } else if (difficulty === 'normal') {
-        if (roll < 0.24 + stageBoost * 0.16) { type = 'homing'; }
-        else if (roll < 0.28 + stageBoost * 0.08) { type = 'zigzag'; }
-        else if (roll < 0.44 + stageBoost * 0.10) { type = 'fast'; }
-        else if (stage >= 4 && roll > 0.74) { type = 'orbit'; }
-        else if (stage >= 4 && roll > 0.88) { type = 'shooter'; }
-        else if (stage >= 3 && roll > 0.80) { type = 'charger'; }
+        // Give phaser a consistent slice of spawns on normal.
+        if (roll < 0.14 + stageBoost * 0.10) { type = 'homing'; }
+        else if (roll < 0.32 + stageBoost * 0.08) { type = 'zigzag'; }
+        else if (roll < 0.52 + stageBoost * 0.10) { type = 'phaser'; }
+        else if (roll < 0.58 + stageBoost * 0.12) { type = 'fast'; }
+        else if (stage >= 4 && roll > 0.78) { type = 'orbit'; }
+        else if (stage >= 4 && roll > 0.90) { type = 'shooter'; }
+        else if (stage >= 3 && roll > 0.82) { type = 'charger'; }
     } else {
-        if (roll < 0.34 + stageBoost * 0.14) { type = 'homing'; }
-        else if (roll < 0.40 + stageBoost * 0.08) { type = 'zigzag'; }
-        else if (roll < 0.44 + stageBoost * 0.06) { type = 'phaser'; }
-        else if (roll < 0.64 + stageBoost * 0.10) { type = 'fast'; }
-        else if (roll < 0.78 + stageBoost * 0.06) { type = 'big'; }
+        // Hard: keep phaser present but not too dominant; many enemies are still non-homing.
+        if (roll < 0.20 + stageBoost * 0.12) { type = 'homing'; }
+        else if (roll < 0.44 + stageBoost * 0.08) { type = 'zigzag'; }
+        else if (roll < 0.56 + stageBoost * 0.07) { type = 'phaser'; }
+        else if (roll < 0.70 + stageBoost * 0.10) { type = 'fast'; }
+        else if (roll < 0.82 + stageBoost * 0.06) { type = 'big'; }
         else if (stage >= 3 && roll > 0.70) { type = 'orbit'; }
         else if (stage >= 3 && roll > 0.82) { type = 'shooter'; }
         else if (stage >= 2 && roll > 0.72) { type = 'charger'; }
@@ -186,14 +241,87 @@ export function createSpawnEnemy({
     else if (side === 2) { x = rand(0, width); y = -spawnSize; dx = rand(-0.5, 0.5); dy = rand(0.2, 1); }
     else { x = rand(0, width); y = height + spawnSize; dx = rand(-0.5, 0.5); dy = rand(-1, -0.2); }
 
+    // Aim bias: pull initial direction toward the player/cursor but clamp it so the enemy
+    // actually enters the arena instead of immediately flying back out of bounds.
     const aimX = reason === 'spawn' ? mouse.x - x : x - mouse.x;
     const aimY = reason === 'spawn' ? mouse.y - y : y - mouse.y;
-    const len = Math.hypot(aimX, aimY) || 1;
-    dx = dx + (aimX / len - dx) * 0.25;
-    dy = dy + (aimY / len - dy) * 0.25;
-    const aimLen = Math.hypot(dx, dy) || 1;
-    dx /= aimLen;
-    dy /= aimLen;
+
+    // Step 1: get a normalized "target" direction.
+    const aimLen = Math.hypot(aimX, aimY) || 1;
+    const taX = aimX / aimLen;
+    const taY = aimY / aimLen;
+
+    // Step 2: blend current side direction with target direction.
+    dx = dx + (taX - dx) * 0.22;
+    dy = dy + (taY - dy) * 0.22;
+
+    // Step 3: clamp spawn direction cone relative to spawn->player line.
+    // Desired: direction should stay within +/-45 degrees of the vector from spawn point toward the player.
+    // This prevents enemies from cutting sideways and immediately leaving bounds.
+    const spawnToPlayerX = reason === 'spawn' ? (mouse.x - x) : (x - mouse.x);
+    const spawnToPlayerY = reason === 'spawn' ? (mouse.y - y) : (y - mouse.y);
+    const spLen = Math.hypot(spawnToPlayerX, spawnToPlayerY) || 1;
+    const spNx = spawnToPlayerX / spLen;
+    const spNy = spawnToPlayerY / spLen;
+
+    // Remove any outward-flat behavior relative to bounds as a second guard.
+    const minInward = 0.55;
+    const maxSideOutward = 0.98;
+    if (side === 0) { // left -> must go right
+        dx = Math.max(dx, minInward);
+        dx = Math.min(dx, maxSideOutward);
+    } else if (side === 1) { // right -> must go left
+        dx = Math.min(dx, -minInward);
+        dx = Math.max(dx, -maxSideOutward);
+    } else if (side === 2) { // top -> must go down
+        dy = Math.max(dy, minInward);
+        dy = Math.min(dy, maxSideOutward);
+    } else { // bottom -> must go up
+        dy = Math.min(dy, -minInward);
+        dy = Math.max(dy, -maxSideOutward);
+    }
+
+    // Now enforce cone clamp, but tighten it as stage increases.
+    // Let dir = (dx,dy) normalized; keep it so dot(dir, spawnDir) >= cos(maxAngle).
+    const curLen = Math.hypot(dx, dy) || 1;
+    const dirX = dx / curLen;
+    const dirY = dy / curLen;
+    const dot = dirX * spNx + dirY * spNy;
+
+    // Wider angles early; tighter later. (stage-1)/10 is a simple heuristic.
+    const tighten01 = Math.max(0, Math.min(1, (stage - 1) / 10));
+
+    // Allow some random spread even when tightening.
+    const coneChance = 0.35 + 0.35 * tighten01; // 0.55..0.90
+    if (Math.random() < coneChance) {
+        // More balanced: tighter than before overall (shrinks the cone).
+        // ~60° -> ~28° as stage increases.
+        const maxAngle = (60 - 32 * tighten01) * (Math.PI / 180);
+        const minDot = Math.cos(maxAngle);
+
+
+        if (dot < minDot) {
+            // Lerp dir toward spawn->player direction and renormalize until within cone.
+            const t = (minDot - dot) / Math.max(0.0001, 1 - dot);
+            const clampedX = dirX + (spNx - dirX) * Math.min(1, t);
+            const clampedY = dirY + (spNy - dirY) * Math.min(1, t);
+            const clLen = Math.hypot(clampedX, clampedY) || 1;
+            dx = clampedX / clLen;
+            dy = clampedY / clLen;
+        } else {
+            dx = dirX;
+            dy = dirY;
+        }
+    } else {
+        // Keep direction as-is (more random spread across the screen)
+        dx = dirX;
+        dy = dirY;
+    }
+
+
+
+
+
 
     const stageBoost = Math.min(1, (stage - 1) * 0.14 + elapsed / 90);
     const type = chooseSpawnType({ difficulty, stage, stageBoost, roll: Math.random() });
@@ -423,8 +551,9 @@ export function createTelegraphEnemy({
     else { x = tele.x; y = height + spawnSize; dx = rand(-0.4, 0.4); dy = rand(-1, -0.2); }
 
     const baseSpeed = rand(70, 140) * speedMultiplier;
-    const aimX = x - mouse.x;
-    const aimY = y - mouse.y;
+    const aimX = mouse.x - x;
+    const aimY = mouse.y - y;
+
     const len = Math.hypot(aimX, aimY) || 1;
     dx = dx + (aimX / len - dx) * 0.25;
     dy = dy + (aimY / len - dy) * 0.25;
