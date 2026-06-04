@@ -32,6 +32,7 @@ export function createGameState({ settings, bestScore }){
     _fpsFrames: 0,
     _fpsLast: 0,
     bullets: [],
+    mines: [],
     stage: 1,
     stageEase: null,
     boss: null,

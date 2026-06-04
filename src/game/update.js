@@ -38,6 +38,24 @@ export function createUpdateGame({
     player.vx = (player.x - player.prevX) / Math.max(0.0001, dt);
     player.vy = (player.y - player.prevY) / Math.max(0.0001, dt);
 
+    // Gravity mine pull: displace player toward nearby gravity mines
+    for (const e of state.enemies) {
+      if (e.type === 'gravityMine') {
+        const dx = e.x - player.x;
+        const dy = e.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        const range = e.pullRange || 200;
+        if (dist < range && dist > 5) {
+          const t = 1 - dist / range;
+          const force = (e.pullStrength || 400) * dt * t * 15;
+          player.x += (dx / dist) * force;
+          player.y += (dy / dist) * force;
+        }
+      }
+    }
+    player.x = Math.max(scaledR, Math.min(width - scaledR, player.x));
+    player.y = Math.max(scaledR, Math.min(height - scaledR, player.y));
+
     const drawLerp = 0.90;
     state.drawPlayerX = lerp(state.drawPlayerX, player.x, drawLerp);
     state.drawPlayerY = lerp(state.drawPlayerY, player.y, drawLerp);
@@ -65,6 +83,7 @@ export function createUpdateGame({
         if (e.type === 'shooter' && e.phase === 1 && (e.shotsFired || 0) >= 2) { applyEnemyPhase(e); }
         if (e.type === 'big' && e.phase === 1 && e.phaseTimer > 2.2) { applyEnemyPhase(e); }
         if (e.type === 'charger' && e.phase === 1 && e.phaseTimer > (e.warnDuration || 0.5)) { applyEnemyPhase(e); }
+        if (e.type === 'dasher' && e.phase === 1 && e.phaseTimer > (e.warnDuration || 0.5)) { applyEnemyPhase(e); }
         if (e.type === 'homing') {
           e.life = (e.life || 0) + dt;
           const homingTime = e.homingTime || 1.2;
@@ -191,11 +210,7 @@ export function createUpdateGame({
               e.dashSpeed *= 1.12;
             }
           }
-        } else {
-          e.x += e.dx * e.speed * dt;
-          e.y += e.dy * e.speed * dt;
-        }
-        if (e.type === 'dasher') {
+        } else if (e.type === 'dasher') {
           e.life = (e.life || 0) + dt;
           if (e.warnTimer > 0) {
             e.warnTimer -= dt;
@@ -220,6 +235,64 @@ export function createUpdateGame({
               }
             }
           }
+        } else if (e.type === 'chaser') {
+          e.chaseTimer = (e.chaseTimer || 0) + dt;
+          if (e.chaseTrail) {
+            e.chaseTrail.push({ x: e.x, y: e.y });
+            if (e.chaseTrail.length > (e.chaseTrailMax || 16)) {
+              e.chaseTrail.shift();
+            }
+          }
+          if (e.chaseTimer < (e.chaseTime || 3.5)) {
+            const desiredX = player.x - e.x;
+            const desiredY = player.y - e.y;
+            const len = Math.hypot(desiredX, desiredY) || 1;
+            const nx = desiredX / len;
+            const ny = desiredY / len;
+            const turn = Math.min(dt * (e.chaseTurnRate || 1.2), 0.6);
+            e.dx += (nx - e.dx) * turn;
+            e.dy += (ny - e.dy) * turn;
+            const nlen = Math.hypot(e.dx, e.dy) || 1;
+            e.dx /= nlen;
+            e.dy /= nlen;
+            e.x += e.dx * e.speed * dt;
+            e.y += e.dy * e.speed * dt;
+          } else {
+            e.type = 'straight';
+            e.color = '#ef4444';
+            e.x += e.dx * e.speed * dt;
+            e.y += e.dy * e.speed * dt;
+          }
+        } else if (e.type === 'mine') {
+          e.mineTimer = (e.mineTimer || 0) - dt;
+          if (e.mineTimer <= 0) {
+            state.mines.push({
+              x: e.x,
+              y: e.y,
+              r: 8,
+              life: 0,
+              maxLife: 3 + state.stage * 0.3,
+              color: '#a855f7'
+            });
+            e.mineTimer = e.mineInterval;
+          }
+          e.x += e.dx * e.speed * dt;
+          e.y += e.dy * e.speed * dt;
+        } else if (e.type === 'bouncer') {
+          e.x += e.dx * e.speed * dt;
+          e.y += e.dy * e.speed * dt;
+          e.bounceCount = (e.bounceCount || 0);
+          const margin = e.r + 4;
+          if (e.x < margin) { e.x = margin; e.dx = Math.abs(e.dx); e.bounceCount++; }
+          if (e.x > state.width - margin) { e.x = state.width - margin; e.dx = -Math.abs(e.dx); e.bounceCount++; }
+          if (e.y < margin) { e.y = margin; e.dy = Math.abs(e.dy); e.bounceCount++; }
+          if (e.y > state.height - margin) { e.y = state.height - margin; e.dy = -Math.abs(e.dy); e.bounceCount++; }
+        } else if (e.type === 'gravityMine') {
+          e.x += e.dx * e.speed * dt;
+          e.y += e.dy * e.speed * dt;
+        } else {
+          e.x += e.dx * e.speed * dt;
+          e.y += e.dy * e.speed * dt;
         }
         if (e.type === 'phaser') {
           if (e.visible) {
@@ -270,7 +343,7 @@ export function createUpdateGame({
           state.boss.jitter += dt * 7;
           if (state.boss.retargetTimer <= 0) {
             state.boss.retargetTimer = rand(0.15, 0.45);
-            const aimPlayer = Math.random() < 0.45;
+            const aimPlayer = Math.random() < Math.min(0.7, 0.45 + (state.boss.stageValue || state.stage) * 0.025);
             const baseAngle = aimPlayer ? Math.atan2(player.y - state.boss.y, player.x - state.boss.x) : rand(0, Math.PI * 2);
             const spread = rand(-1.15, 1.15);
             const angle = baseAngle + spread;
@@ -406,6 +479,37 @@ export function createUpdateGame({
               });
             }
             b.summonTimer = b.summonTimer + Math.max(2.0, 3.1 - bossStage * 0.05);
+          }
+
+          // Homing orb volley: slow tracking orbs
+          b.orbTimer -= dt;
+          if (b.orbTimer <= 0) {
+            const orbCount = b.orbCount || (3 + Math.floor(bossStage / 3));
+            const orbSpeed = 80 + bossStage * 6;
+            const baseAng = (b.abilitySeed || 0) + Math.random() * Math.PI * 2;
+            for (let oi = 0; oi < orbCount; oi++) {
+              const ang = baseAng + (Math.PI * 2 / orbCount) * oi;
+              state.bullets.push({
+                x: b.x,
+                y: b.y,
+                vx: Math.cos(ang) * orbSpeed,
+                vy: Math.sin(ang) * orbSpeed,
+                r: 6,
+                color: '#fbbf24',
+                homing: true,
+                homingTimer: 0,
+                homingDuration: 1.2 + bossStage * 0.05,
+                turnRate: 0.8 + bossStage * 0.04,
+              });
+            }
+            b.orbTimer = b.orbInterval;
+          }
+
+          // Enrage: at low health, boss speeds up
+          const enrageThreshold = 0.3;
+          if (!b.enraged && state.boss.life >= state.boss.duration * (1 - enrageThreshold)) {
+            b.enraged = true;
+            b.dashSpeedMul *= 1.25;
           }
 
           // movement with optional dash speed multiplier
@@ -550,10 +654,60 @@ export function createUpdateGame({
       if (o.life <= 0) { state.obstacles.splice(i, 1); }
     }
 
+    // Mines: update life, check player collision, explode with radial bullets
+    for (let i = state.mines.length - 1; i >= 0; i--) {
+      const m = state.mines[i];
+      m.life += dt;
+      let exploded = false;
+      if (m.life >= m.maxLife) {
+        exploded = true;
+      } else if (squareCircleHit(player.x, player.y, scaledR, m.x, m.y, m.r)) {
+        spawnParticles(m.x, m.y, 18, '#a855f7');
+        if (!playerInvulnerable) { endGame(); }
+        exploded = true;
+      }
+      if (exploded) {
+        spawnParticles(m.x, m.y, 30, '#a855f7');
+        const count = 5 + Math.floor(state.stage / 2);
+        const speed = 100 + state.stage * 8;
+        for (let bi = 0; bi < count; bi++) {
+          const ang = (Math.PI * 2 / count) * bi + Math.random() * 0.15;
+          state.bullets.push({
+            x: m.x,
+            y: m.y,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed,
+            r: 3,
+            color: '#a855f7',
+            life: 0,
+            maxLife: 2 * (state.stage * 0.12) + 1,
+          });
+        }
+        state.mines.splice(i, 1);
+      }
+    }
+
     for (let i = state.bullets.length - 1; i >= 0; i--) {
       const b = state.bullets[i];
+      if (b.homing) {
+        b.homingTimer = (b.homingTimer || 0) + dt;
+        if (b.homingTimer < (b.homingDuration || 2)) {
+          const dx = player.x - b.x;
+          const dy = player.y - b.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = dx / len;
+          const ny = dy / len;
+          const turn = Math.min(dt * (b.turnRate || 1), 0.5);
+          b.vx += (nx * (80 + state.stage * 6) - b.vx) * turn;
+          b.vy += (ny * (80 + state.stage * 6) - b.vy) * turn;
+        }
+      }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
+      if (b.maxLife) {
+        b.life = (b.life || 0) + dt;
+        if (b.life >= b.maxLife) { state.bullets.splice(i, 1); continue; }
+      }
       if (squareCircleHit(player.x, player.y, scaledR, b.x, b.y, b.r)) {
         spawnParticles(player.x, player.y, 12, '#fff');
         if (!playerInvulnerable) { endGame(); }

@@ -61,12 +61,12 @@ export function createBoss({ stage, width, height, speedMultiplier, rand, bossCo
 
         // radial burst
         burstTimer: 0.6,
-        burstInterval: Math.max(1.1, 2.25 - stage * 0.06),
+        burstInterval: Math.max(0.9, 2.25 - stage * 0.08),
         burstCount: 10 + Math.floor(stage / 2),
 
         // aimed shots
         aimedTimer: 0.35,
-        aimedInterval: Math.max(0.7, 1.55 - stage * 0.03),
+        aimedInterval: Math.max(0.55, 1.55 - stage * 0.04),
         aimedSalvos: 1 + Math.floor(stage / 4),
 
         // reposition dash
@@ -79,8 +79,14 @@ export function createBoss({ stage, width, height, speedMultiplier, rand, bossCo
         shieldActive: false,
 
         // minion summon (spawns regular enemies nearby)
-        summonTimer: Math.max(2.0, 3.1 - stage * 0.05),
+        summonTimer: Math.max(1.6, 3.1 - stage * 0.08),
         summonCooldown: 0,
+        // homing orb volley
+        orbTimer: Math.max(0.8, 1.6 - stage * 0.04),
+        orbInterval: Math.max(2.5, 4.0 - stage * 0.07),
+        orbCount: 3 + Math.floor(stage / 3),
+        // enrage
+        enraged: false,
     };
 }
 
@@ -155,6 +161,44 @@ function createBaseEnemy({ type, reason, x, y, dx, dy, stage, speedMultiplier, e
         enemy.shape = 'hex';
     }
     if (type === 'splitter') { enemy.phase = 1; enemy.phaseTimer = 0; enemy.color = '#ff7aa2'; }
+    if (type === 'dasher') {
+        enemy.warnTimer = 0.6 + Math.random() * 0.8;
+        enemy.warnDuration = Math.max(0.18, enemy.warnTimer * Math.max(0.38, 1 - (stage - 1) * 0.10));
+        enemy.dashSpeed = enemy.speed * (2.5 + stage * 0.35);
+        enemy.dashing = false;
+        enemy.dashTime = 0;
+        enemy.dashDuration = 0;
+        enemy.color = '#06b6d4';
+    }
+    if (type === 'chaser') {
+        enemy.speed *= 1.5;
+        enemy.chaseTime = Math.min(8.0, 3.5 + stageBoost * 2.5);
+        enemy.chaseTimer = 0;
+        enemy.chaseLead = 28 + stage * 5;
+        enemy.chaseTurnRate = rand(2.0, 3.5) * (1 + stageBoost * 1.0);
+        enemy.chaseTrail = [];
+        enemy.chaseTrailMax = 16;
+        enemy.color = '#f97316';
+    }
+    if (type === 'mine') {
+        enemy.mineTimer = rand(0.5, 1.2);
+        enemy.mineInterval = Math.max(1.0, 2.0 - stageBoost * 0.3);
+        enemy.color = '#a855f7';
+        enemy.shape = 'diamond';
+    }
+    if (type === 'bouncer') {
+        enemy.speed *= 1.3;
+        enemy.color = '#38bdf8';
+        enemy.shape = 'square';
+        enemy.bounceCount = 0;
+    }
+    if (type === 'gravityMine') {
+        enemy.speed *= 0.25;
+        enemy.pullRange = 140 + stage * 6;
+        enemy.pullStrength = 800 + stage * 40;
+        enemy.color = '#ec4899';
+        enemy.shape = 'circle';
+    }
     if (type === 'phaser') {
         enemy.visible = false;
         enemy.phaseTimer = 0;
@@ -186,6 +230,10 @@ function chooseSpawnType({ difficulty, stage, stageBoost, roll }) {
         else if (stage >= 4 && roll > 0.78) { type = 'orbit'; }
         else if (stage >= 4 && roll > 0.90) { type = 'shooter'; }
         else if (stage >= 3 && roll > 0.82) { type = 'charger'; }
+        else if (stage >= 2 && roll > 0.88) { type = 'chaser'; }
+        else if (stage >= 4 && roll > 0.96) { type = 'mine'; }
+        else if (stage >= 3 && roll > 0.95) { type = 'bouncer'; }
+        else if (stage >= 3 && roll > 0.97) { type = 'gravityMine'; }
     } else {
         // Hard: keep phaser present but not too dominant; many enemies are still non-homing.
         if (roll < 0.20 + stageBoost * 0.12) { type = 'homing'; }
@@ -196,6 +244,10 @@ function chooseSpawnType({ difficulty, stage, stageBoost, roll }) {
         else if (stage >= 3 && roll > 0.70) { type = 'orbit'; }
         else if (stage >= 3 && roll > 0.82) { type = 'shooter'; }
         else if (stage >= 2 && roll > 0.72) { type = 'charger'; }
+        else if (stage >= 2 && roll > 0.84) { type = 'chaser'; }
+        else if (stage >= 3 && roll > 0.92) { type = 'mine'; }
+        else if (stage >= 2 && roll > 0.91) { type = 'bouncer'; }
+        else if (stage >= 2 && roll > 0.94) { type = 'gravityMine'; }
     }
     return type;
 }
@@ -417,6 +469,35 @@ export function createDebugEnemy({
         enemy.color = '#9f7aea';
         enemy.shape = 'circle';
     }
+    if (type === 'chaser') {
+        enemy.speed *= 1.5;
+        enemy.chaseTime = Math.min(8.0, 3.5 + stageBoost * 2.5);
+        enemy.chaseTimer = 0;
+        enemy.chaseLead = 28 + stage * 5;
+        enemy.chaseTurnRate = rand(2.0, 3.5) * (1 + stageBoost * 1.0);
+        enemy.chaseTrail = [];
+        enemy.chaseTrailMax = 16;
+        enemy.color = '#f97316';
+    }
+    if (type === 'mine') {
+        enemy.mineTimer = rand(0.5, 1.2);
+        enemy.mineInterval = Math.max(1.0, 2.0 - stageBoost * 0.3);
+        enemy.color = '#a855f7';
+        enemy.shape = 'diamond';
+    }
+    if (type === 'bouncer') {
+        enemy.speed *= 1.3;
+        enemy.color = '#38bdf8';
+        enemy.shape = 'square';
+        enemy.bounceCount = 0;
+    }
+    if (type === 'gravityMine') {
+        enemy.speed *= 0.25;
+        enemy.pullRange = 140 + stage * 6;
+        enemy.pullStrength = 800 + stage * 40;
+        enemy.color = '#ec4899';
+        enemy.shape = 'circle';
+    }
     return enemy;
 }
 
@@ -599,12 +680,45 @@ export function createTelegraphEnemy({
         enemy.color = '#22d3ee';
     }
     if (type === 'splitter') { enemy.phase = 1; enemy.phaseTimer = 0; enemy.color = '#ff7aa2'; }
+    const stageBoost = Math.min(1, (stage - 1) * 0.14 + elapsed / 90);
+    if (type === 'chaser') {
+        enemy.speed *= 1.5;
+        enemy.chaseTime = Math.min(8.0, 3.5 + stageBoost * 2.5);
+        enemy.chaseTimer = 0;
+        enemy.chaseLead = 28 + stage * 5;
+        enemy.chaseTurnRate = rand(2.0, 3.5) * (1 + stageBoost * 1.0);
+        enemy.chaseTrail = [];
+        enemy.chaseTrailMax = 16;
+        enemy.color = '#f97316';
+    }
+    if (type === 'mine') {
+        enemy.mineTimer = rand(0.5, 1.2);
+        enemy.mineInterval = Math.max(1.0, 2.0 - stageBoost * 0.3);
+        enemy.color = '#a855f7';
+        enemy.shape = 'diamond';
+    }
+    if (type === 'bouncer') {
+        enemy.speed *= 1.3;
+        enemy.color = '#38bdf8';
+        enemy.shape = 'square';
+        enemy.bounceCount = 0;
+    }
+    if (type === 'gravityMine') {
+        enemy.speed *= 0.25;
+        enemy.pullRange = 140 + stage * 6;
+        enemy.pullStrength = 800 + stage * 40;
+        enemy.color = '#ec4899';
+        enemy.shape = 'circle';
+    }
     enemy.shape = chooseEnemyShape(type, stage);
     if (type === 'zigzag') { enemy.shape = Math.random() < 0.5 ? 'square' : 'diamond'; }
     if (type === 'fast') { enemy.shape = 'triangle'; }
     if (type === 'big') { enemy.shape = 'hex'; }
     if (type === 'shooter') { enemy.shape = 'diamond'; }
     if (type === 'charger') { enemy.shape = 'hex'; }
+    if (type === 'mine') { enemy.shape = 'diamond'; }
+    if (type === 'bouncer') { enemy.shape = 'square'; }
+    if (type === 'gravityMine') { enemy.shape = 'circle'; }
     if (type === 'splitter' && !enemy.reason) { enemy.reason = 'telegraph'; }
     // Ensure the enemy object reflects any type changes made above
     enemy.type = type;

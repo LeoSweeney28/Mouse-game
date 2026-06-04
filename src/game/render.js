@@ -392,6 +392,47 @@ export function createRenderGame({
         ctx.lineTo(cx - perpX * (e.r * 0.6), cy - perpY * (e.r * 0.6));
         ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
         ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fillStyle = e.color; ctx.fill();
+      } else if (e.type === 'chaser') {
+        if (e.chaseTrail && e.chaseTrail.length > 1) {
+          ctx.save();
+          ctx.globalAlpha = 0.25;
+          ctx.strokeStyle = e.color;
+          ctx.lineWidth = e.r * 0.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(e.chaseTrail[0].x, e.chaseTrail[0].y);
+          for (let t = 1; t < e.chaseTrail.length; t++) {
+            ctx.lineTo(e.chaseTrail[t].x, e.chaseTrail[t].y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.fillStyle = e.color;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (e.type === 'gravityMine') {
+        ctx.save();
+        const pulse = 0.7 + 0.3 * Math.sin(Date.now() / 300 + e.x);
+        ctx.globalAlpha = 0.12 * pulse;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.pullRange || 160, 0, Math.PI * 2);
+        ctx.fillStyle = e.color;
+        ctx.fill();
+        ctx.globalAlpha = 0.3 * pulse;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+        ctx.fillStyle = e.color;
+        ctx.fill();
+        ctx.globalAlpha = 0.5;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.r * 0.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.restore();
       } else if (e.shape === 'square') {
         ctx.save(); ctx.translate(e.x, e.y); ctx.rotate((e.life || 0) * 0.6); ctx.fillRect(-e.r, -e.r, e.r * 2, e.r * 2); ctx.restore();
       } else if (e.shape === 'diamond') {
@@ -470,6 +511,52 @@ export function createRenderGame({
       ctx.restore();
     }
 
-    for (const b of state.bullets) { ctx.beginPath(); ctx.fillStyle = b.color; ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); }
+    if (state.boss && state.boss.enraged) {
+      ctx.save();
+      ctx.translate(state.boss.x, state.boss.y);
+      ctx.globalAlpha = 0.2 + Math.sin(state.boss.life * 8) * 0.1;
+      ctx.beginPath();
+      ctx.arc(0, 0, state.boss.r + 16 + Math.sin(state.boss.jitter * 3) * 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (const b of state.bullets) {
+      if (b.maxLife) {
+        const t = Math.min(1, (b.life || 0) / b.maxLife);
+        const fade = Math.max(0, 1 - t * t * t * t);
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.beginPath();
+        ctx.fillStyle = b.color;
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    for (const m of state.mines) {
+      const pulse = 1 + Math.sin(m.life * 4) * 0.12;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = m.color;
+      ctx.globalAlpha = 0.5 + Math.sin(m.life * 3) * 0.25;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = '#fbbf24';
+      ctx.globalAlpha = 0.5 + Math.sin(m.life * 5 + 1) * 0.2;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
   };
 }

@@ -17,6 +17,9 @@ export function chooseEnemyShape(type, stageValue, roll = Math.random()){
   if(type === 'zigzag') {return roll < 0.5 ? 'square' : 'diamond';}
   if(type === 'big') {return 'hex';}
   if(type === 'fast') {return roll < 0.5 ? 'triangle' : 'circle';}
+  if(type === 'mine') {return 'diamond';}
+  if(type === 'bouncer') {return 'square';}
+  if(type === 'gravityMine') {return 'circle';}
   return stageValue >= 4 && roll < 0.35 ? 'square' : 'circle';
 }
 
@@ -99,6 +102,9 @@ export function enemyDebugText(enemy, roundValFn){
   if(enemy.type === 'phaser'){
     if(typeof enemy.visible === 'boolean') { parts.push(enemy.visible ? 'vis:on' : 'vis:off'); }
     if(typeof enemy.phaseTimer === 'number') { parts.push('t:' + roundValFn(enemy.phaseTimer,2)); }
+  }
+  if(enemy.type === 'bouncer' && enemy.bounceCount !== null) {
+    parts.push('bounces:' + enemy.bounceCount);
   }
   return parts.join(' | ');
 }

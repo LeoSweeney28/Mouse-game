@@ -25,6 +25,10 @@ export function createDebugPanel(document){
       ['shooter', 'Shooter'],
       ['splitter', 'Splitter'],
       ['dasher', 'Dasher'],
+      ['chaser', 'Chaser'],
+      ['mine', 'Mine'],
+      ['bouncer', 'Bouncer'],
+      ['gravityMine', 'Grav Mine'],
       ['phaser', 'Phaser']
     ].map(([type, label]) => '<button class="debug-spawn-btn" type="button" data-debug-spawn-type="' + type + '">' + label + '</button>').join('') + '</div>',
     '<div class="debug-menu-actions">' +

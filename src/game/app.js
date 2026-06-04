@@ -195,6 +195,7 @@ function beginStageEnd() {
   // clear active threats so the boss has a clean arena to spawn into
   state.enemies.length = 0;
   state.bullets.length = 0;
+  state.mines.length = 0;
   state.obstacles.length = 0;
   // choose a spawn telegraph location for the pending boss so players can see where it will appear
   const margin = 120;
@@ -218,7 +219,7 @@ function startBossFight(force = false) {
   const spawnX = state.bossSpawnTele && state.bossSpawnTele.x;
   const spawnY = state.bossSpawnTele && state.bossSpawnTele.y;
   state.telegraphs.length = 0;
-  state.obstacleTelegraphs.length = 0;
+  state.mines.length = 0;
   state.lastSpawn = 0;
   state.lastObstacleSpawn = 0;
   state.bossTimer = bossDuration;
@@ -259,9 +260,6 @@ function updateDebugPanel() {
   });
   setDebugChromeVisible(document, state.debugMode);
 }
-
-// debug hitbox wrappers were removed; direct functions from UI are used by renderer
-function showRoundBanner(text) { emitRoundBanner(document, text); }
 
 function spawnEnemy(reason = 'spawn') {
   // enforce hard cap on enemies
@@ -319,6 +317,7 @@ function setDebugSandboxMode(v) {
     state.obstacles.length = 0;
     state.obstacleTelegraphs.length = 0;
     state.bullets.length = 0;
+    state.mines.length = 0;
     state.particles.length = 0;
     state.lastSpawn = 0;
     state.lastObstacleSpawn = 0;
@@ -347,6 +346,7 @@ function setDebugSandboxMode(v) {
 function resetRunState() {
   state.enemies.length = 0;
   state.bullets.length = 0;
+  state.mines.length = 0;
   state.particles.length = 0;
   state.telegraphs.length = 0;
   state.obstacles.length = 0;
@@ -487,6 +487,7 @@ function scheduleSpawn() {
 function clearActiveThreats() {
   state.enemies.length = 0;
   state.bullets.length = 0;
+  state.mines.length = 0;
   state.telegraphs.length = 0;
 }
 
@@ -529,7 +530,7 @@ function advanceStage() {
   }
   state.bossPending = false;
   if (bossTimerEl) { bossTimerEl.classList.add('hidden'); }
-  showRoundBanner('Round ' + state.stage);
+  emitRoundBanner(document, 'Round ' + state.stage);
   console.log(`[Game] Advanced to Stage: ${state.stage}. Target speed multiplier: ${targetSpeed.toFixed(2)}, Target spawn interval: ${targetSpawn.toFixed(0)}ms`);
 }
 
@@ -653,7 +654,7 @@ function startGame({ debugSandbox = false } = {}) {
   // hide restart until next game over
   if (restartBtn) { restartBtn.style.display = 'none'; }
   if (restartBtn) { restartBtn.textContent = 'Play Again'; }
-  showRoundBanner('Round 1');
+  emitRoundBanner(document, 'Round 1');
   updateDebugPanel();
   console.log(`[Game] Started. Sandbox: ${debugSandbox}, Difficulty: ${state.difficulty}, Stage: ${state.stage}`);
 }

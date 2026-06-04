@@ -49,6 +49,9 @@ export function wireGameInput({
     else if(e.key === '8'){ e.preventDefault(); onSpawnDebugEnemy('splitter', count); }
     else if(e.key === '9'){ e.preventDefault(); onSpawnDebugEnemy('dasher', count); }
     else if(e.key === '0'){ e.preventDefault(); onSpawnDebugEnemy('phaser', count); }
+    else if(e.key === '-' || e.key === '_'){ e.preventDefault(); onSpawnDebugEnemy('mine', count); }
+    else if(e.key === '=' || e.key === '+'){ e.preventDefault(); onSpawnDebugEnemy('bouncer', count); }
+    else if(e.key === '[' || e.key === '{'){ e.preventDefault(); onSpawnDebugEnemy('gravityMine', count); }
     else if((e.key === 'x' || e.key === 'X') && onClearEnemies){ e.preventDefault(); onClearEnemies(); }
   };
 
