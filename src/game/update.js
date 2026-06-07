@@ -283,10 +283,12 @@ export function createUpdateGame({
           e.y += e.dy * e.speed * dt;
           e.bounceCount = (e.bounceCount || 0);
           const margin = e.r + 4;
-          if (e.x < margin) { e.x = margin; e.dx = Math.abs(e.dx); e.bounceCount++; }
-          if (e.x > state.width - margin) { e.x = state.width - margin; e.dx = -Math.abs(e.dx); e.bounceCount++; }
-          if (e.y < margin) { e.y = margin; e.dy = Math.abs(e.dy); e.bounceCount++; }
-          if (e.y > state.height - margin) { e.y = state.height - margin; e.dy = -Math.abs(e.dy); e.bounceCount++; }
+          let bounced = false;
+          if (e.x < margin) { e.x = margin; e.dx = Math.abs(e.dx); e.bounceCount++; bounced = true; }
+          if (e.x > state.width - margin) { e.x = state.width - margin; e.dx = -Math.abs(e.dx); e.bounceCount++; bounced = true; }
+          if (e.y < margin) { e.y = margin; e.dy = Math.abs(e.dy); e.bounceCount++; bounced = true; }
+          if (e.y > state.height - margin) { e.y = state.height - margin; e.dy = -Math.abs(e.dy); e.bounceCount++; bounced = true; }
+          if (bounced) { const bl = Math.hypot(e.dx, e.dy) || 1; e.dx /= bl; e.dy /= bl; }
         } else if (e.type === 'gravityMine') {
           e.x += e.dx * e.speed * dt;
           e.y += e.dy * e.speed * dt;
@@ -295,14 +297,15 @@ export function createUpdateGame({
           e.y += e.dy * e.speed * dt;
         }
         if (e.type === 'phaser') {
+          e.wobTimer = (e.wobTimer || 0) + dt;
           if (e.visible) {
             if (e.phaseTimer >= (e.visibleDuration || 0.9)) { e.visible = false; e.phaseTimer = 0; }
           } else {
             if (e.phaseTimer >= (e.invisibleDuration || 1.0)) { e.visible = true; e.phaseTimer = 0; }
           }
-          const wob = Math.sin((Date.now() / 280) + (e.phaseTimer * 6)) * (e.r * 0.04);
-          e.x += Math.cos(e.phaseTimer * 1.3) * wob * dt * 60;
-          e.y += Math.sin(e.phaseTimer * 1.1) * wob * dt * 60;
+          const wob = Math.sin(e.wobTimer * 3.57 + e.phaseTimer * 6) * (e.r * 0.04);
+          e.x += Math.cos(e.wobTimer * 1.3) * wob * dt * 60;
+          e.y += Math.sin(e.wobTimer * 1.1) * wob * dt * 60;
         }
         if (e.x < -120 || e.x > width + 120 || e.y < -120 || e.y > height + 120) {
           spawnParticles(e.x, e.y, Math.max(6, Math.floor(e.r / 2)), e.color);
@@ -505,11 +508,13 @@ export function createUpdateGame({
             b.orbTimer = b.orbInterval;
           }
 
-          // Enrage: at low health, boss speeds up
-          const enrageThreshold = 0.3;
-          if (!b.enraged && state.boss.life >= state.boss.duration * (1 - enrageThreshold)) {
+          // Enrage when 70% of boss time has elapsed (30% remaining)
+          if (!b.enraged && state.boss.life >= state.boss.duration * 0.7) {
             b.enraged = true;
+            b.speed *= 1.35;
             b.dashSpeedMul *= 1.25;
+            b.burstInterval = Math.max(0.5, b.burstInterval * 0.72);
+            b.aimedInterval = Math.max(0.3, b.aimedInterval * 0.72);
           }
 
           // movement with optional dash speed multiplier
@@ -680,7 +685,7 @@ export function createUpdateGame({
             r: 3,
             color: '#a855f7',
             life: 0,
-            maxLife: 2 * (state.stage * 0.12) + 1,
+            maxLife: 1.2 + state.stage * 0.18,
           });
         }
         state.mines.splice(i, 1);

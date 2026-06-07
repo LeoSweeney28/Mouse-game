@@ -275,7 +275,8 @@ function spawnEnemy(reason = 'spawn') {
     mouse: state.mouse,
     rand,
     randomEnemySize,
-    chooseEnemyShape
+    chooseEnemyShape,
+    chaosMode: !!settings.chaosMode
   });
   if (_e && typeof _e === 'object') {
     state.enemies.push(_e);
@@ -699,6 +700,7 @@ const inputStageDuration = document.getElementById('setting-stage-duration');
 const inputMultCap = document.getElementById('setting-mult-cap');
 const inputSpawnBase = document.getElementById('setting-spawn-base');
 const inputCursorScale = document.getElementById('setting-cursor-scale');
+const inputChaosMode = document.getElementById('setting-chaos-mode');
 
 function showSettings() {
   // populate
@@ -706,6 +708,7 @@ function showSettings() {
   if (inputMultCap) { inputMultCap.value = settings.multCap; }
   if (inputSpawnBase) { inputSpawnBase.value = settings.spawnBase; }
   if (inputCursorScale) { inputCursorScale.value = state.cursorScale; }
+  if (inputChaosMode) { inputChaosMode.checked = !!settings.chaosMode; }
   if (settingsModal) { settingsModal.classList.remove('hidden'); }
 }
 function hideSettings() { if (settingsModal) { settingsModal.classList.add('hidden'); } }
@@ -758,6 +761,7 @@ wireGameInput({
       if (inputMultCap) { settings.multCap = Math.max(1, Number(inputMultCap.value) || settings.multCap); }
       if (inputSpawnBase) { settings.spawnBase = Math.max(200, Number(inputSpawnBase.value) || settings.spawnBase); }
       if (inputCursorScale) { state.cursorScale = Math.max(0.5, Math.min(2.0, Number(inputCursorScale.value) || state.cursorScale)); }
+      if (inputChaosMode) { settings.chaosMode = inputChaosMode.checked; }
       hideSettings();
     }
   }

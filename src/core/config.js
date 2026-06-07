@@ -7,7 +7,8 @@ export const settings = {
     obstacleLifeBase: 3.8,
     obstacleBaseInterval: 6,
     enemyMax: 25,
-    maxStage: 20
+    maxStage: 20,
+    chaosMode: false
 };
 
 export const DEFAULTS = {

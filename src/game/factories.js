@@ -138,18 +138,12 @@ function createBaseEnemy({ type, reason, x, y, dx, dy, stage, speedMultiplier, e
         enemy.color = '#34d399';
         enemy.shape = 'circle';
     }
-    if (type === 'homing') { enemy.turnRate = rand(0.86, 1.28) * (1 + stageBoost * 0.65); enemy.homingTime = Math.max(0.38, 1.0 + Math.random() * 0.7 - stageBoost * 0.55); enemy.color = '#ef4444'; }
+    if (type === 'homing') { enemy.turnRate = rand(0.86, 1.28) * (1 + stageBoost * 0.65); enemy.homingTime = Math.max(0.38, 1.0 + Math.random() * 0.7 - stageBoost * 0.55); enemy.homingFade = Math.max(0.4, 1.2 - stageBoost * 0.5); enemy.color = '#ef4444'; }
     if (type === 'shooter') { enemy.shootTimer = rand(0.6, 1.4); enemy.shootInterval = Math.max(0.32, 1.0 - stageBoost * 0.5); enemy.shotsFired = 0; enemy.color = '#7c3aed'; enemy.shape = 'diamond'; }
     if (type === 'charger') {
-        enemy.chargeDx = dx;
-        enemy.chargeDy = dy;
-        const leadX = x + dx * 0.2;
-        const leadY = y + dy * 0.2;
-        const tx = leadX - x;
-        const ty = leadY - y;
-        const tlen = Math.hypot(tx, ty) || 1;
-        enemy.chargeDx = tx / tlen;
-        enemy.chargeDy = ty / tlen;
+        const dlen = Math.hypot(dx, dy) || 1;
+        enemy.chargeDx = dx / dlen;
+        enemy.chargeDy = dy / dlen;
         enemy.r += 6;
         enemy.warnTimer = Math.max(0.9, 1.1 + Math.random() * 0.6 + stage * 0.04);
         enemy.warnDuration = Math.max(0.6, enemy.warnTimer * 0.95);
@@ -210,7 +204,16 @@ function createBaseEnemy({ type, reason, x, y, dx, dy, stage, speedMultiplier, e
     return enemy;
 }
 
-function chooseSpawnType({ difficulty, stage, stageBoost, roll }) {
+const ALL_ENEMY_TYPES = [
+    'straight', 'fast', 'big', 'zigzag', 'homing', 'orbit',
+    'shooter', 'charger', 'splitter', 'dasher', 'chaser',
+    'mine', 'bouncer', 'gravityMine', 'phaser'
+];
+
+function chooseSpawnType({ difficulty, stage, stageBoost, roll, chaosMode }) {
+    if (chaosMode) {
+        return ALL_ENEMY_TYPES[Math.floor(roll * ALL_ENEMY_TYPES.length)];
+    }
     let type = 'straight';
     // Bias toward non-homing patterns so most enemies just fly off initially.
     // (Homing type triggers steering behavior in `src/game/update.js`.)
@@ -280,7 +283,8 @@ export function createSpawnEnemy({
     mouse,
     rand,
     randomEnemySize,
-    chooseEnemyShape
+    chooseEnemyShape,
+    chaosMode = false
 }) {
     if (typeof stage !== 'number' || typeof difficulty !== 'string' || typeof rand !== 'function') {
         throw new Error('Invalid arguments for createSpawnEnemy');
@@ -376,7 +380,7 @@ export function createSpawnEnemy({
 
 
     const stageBoost = Math.min(1, (stage - 1) * 0.14 + elapsed / 90);
-    const type = chooseSpawnType({ difficulty, stage, stageBoost, roll: Math.random() });
+    const type = chooseSpawnType({ difficulty, stage, stageBoost, roll: Math.random(), chaosMode });
     return createBaseEnemy({ type, reason, x, y, dx, dy, stage, speedMultiplier, elapsed, rand, randomEnemySize, chooseEnemyShape });
 }
 
@@ -438,7 +442,7 @@ export function createDebugEnemy({
         enemy.color = '#34d399';
         enemy.shape = 'circle';
     }
-    if (type === 'homing') { enemy.turnRate = rand(0.86, 1.28) * (1 + stageBoost * 0.65); enemy.homingTime = Math.max(0.38, 1.0 + Math.random() * 0.7 - stageBoost * 0.55); enemy.color = '#ef4444'; }
+    if (type === 'homing') { enemy.turnRate = rand(0.86, 1.28) * (1 + stageBoost * 0.65); enemy.homingTime = Math.max(0.38, 1.0 + Math.random() * 0.7 - stageBoost * 0.55); enemy.homingFade = Math.max(0.4, 1.2 - stageBoost * 0.5); enemy.color = '#ef4444'; }
     if (type === 'shooter') { enemy.shootTimer = rand(0.6, 1.4); enemy.shootInterval = Math.max(0.32, 1.0 - stageBoost * 0.5); enemy.shotsFired = 0; enemy.color = '#7c3aed'; enemy.shape = 'diamond'; }
     if (type === 'big') { enemy.speed *= 0.6; enemy.r = Math.max(22, enemy.r * 1.6); enemy.color = '#f97316'; enemy.shape = 'hex'; }
     if (type === 'fast') { enemy.speed *= 1.6; enemy.r = Math.max(6, enemy.r * 0.75); enemy.color = '#fb7185'; enemy.shape = 'triangle'; }
@@ -523,6 +527,7 @@ export function createObstacleTelegraph({
     width,
     height,
     mouse,
+    player,
     _player,
     rand,
     settings,
@@ -531,6 +536,7 @@ export function createObstacleTelegraph({
     chooseObstacleColor,
     randomObstacleTone
 }) {
+    const _p = player || _player;
     const shape = chooseObstacleShape();
     const tele = { t: settings.obstacleTeleTime || 700, shape, reason: 'obstacle' };
     const deep = Math.max(0, stage - 1);
@@ -540,7 +546,7 @@ export function createObstacleTelegraph({
     tele.w = shape === 'rect-v' ? rand(22, 58) * rand(0.9, 1.35) : teleW;
     tele.h = teleH;
     if (shape === 'square') { tele.w = rand(48, 130) * randomScale; tele.h = tele.w; }
-    const mouseSpawnSafePadding = Math.max(70, (_player && _player.r ? _player.r : 16) * 4);
+    const mouseSpawnSafePadding = Math.max(70, (_p && _p.r ? _p.r : 16) * 4);
     const edgePadding = 40;
     const spawnMargin = 60;
     const fallbackOffset = 80;
@@ -623,13 +629,13 @@ export function createTelegraphEnemy({
     randomEnemySize,
     chooseEnemyShape
 }) {
-    const side = tele.side;
+    const side = typeof tele.side === 'number' ? tele.side : Math.floor(rand(0, 4));
     let x, y, dx, dy;
     const spawnSize = rand(10, 30);
-    if (side === 0) { x = -spawnSize; y = tele.y; dx = rand(0.2, 1); dy = rand(-0.4, 0.4); }
-    else if (side === 1) { x = width + spawnSize; y = tele.y; dx = rand(-1, -0.2); dy = rand(-0.4, 0.4); }
-    else if (side === 2) { x = tele.x; y = -spawnSize; dx = rand(-0.4, 0.4); dy = rand(0.2, 1); }
-    else { x = tele.x; y = height + spawnSize; dx = rand(-0.4, 0.4); dy = rand(-1, -0.2); }
+    if (side === 0) { x = -spawnSize; y = tele.y || rand(0, height); dx = rand(0.2, 1); dy = rand(-0.4, 0.4); }
+    else if (side === 1) { x = width + spawnSize; y = tele.y || rand(0, height); dx = rand(-1, -0.2); dy = rand(-0.4, 0.4); }
+    else if (side === 2) { x = tele.x || rand(0, width); y = -spawnSize; dx = rand(-0.4, 0.4); dy = rand(0.2, 1); }
+    else { x = tele.x || rand(0, width); y = height + spawnSize; dx = rand(-0.4, 0.4); dy = rand(-1, -0.2); }
 
     const baseSpeed = rand(70, 140) * speedMultiplier;
     const aimX = mouse.x - x;
@@ -655,12 +661,12 @@ export function createTelegraphEnemy({
     const scaleFactor = 1 + (stage - 1) * 0.09 + Math.min(1, elapsed / 40) * 0.30;
     enemy.speed *= scaleFactor;
     if (stage >= 2 && Math.random() < 0.18 && type === 'straight') { type = 'shooter'; }
-    if (stage >= 2 && Math.random() < 0.12) { type = 'splitter'; }
+    else if (stage >= 2 && Math.random() < 0.12) { type = 'splitter'; }
     if (stage >= 1 && Math.random() < 0.08) { type = 'dasher'; }
     else if (stage >= 1 && Math.random() < 0.06) { type = 'phaser'; }
-    if (stage >= 3 && Math.random() < 0.10) { type = 'charger'; }
+    else if (stage >= 3 && Math.random() < 0.10) { type = 'charger'; }
 
-    if (type === 'homing') { enemy.turnRate = rand(0.78, 1.22) * (1 + (stage - 1) * 0.08); enemy.homingTime = Math.max(0.45, 1.0 + Math.random() * 0.9 - (stage - 1) * 0.08); }
+    if (type === 'homing') { enemy.turnRate = rand(0.78, 1.22) * (1 + (stage - 1) * 0.08); enemy.homingTime = Math.max(0.45, 1.0 + Math.random() * 0.9 - (stage - 1) * 0.08); enemy.homingFade = Math.max(0.4, 1.2 - (stage - 1) * 0.07); }
     if (type === 'shooter') { enemy.shootTimer = rand(0.35, 1.1); enemy.shootInterval = Math.max(0.28, 0.86 - Math.min(0.4, stage * 0.05)); enemy.color = '#7c3aed'; }
     if (type === 'dasher') { enemy.warnTimer = 0.6 + Math.random() * 0.8; enemy.warnDuration = Math.max(0.18, enemy.warnTimer * Math.max(0.38, 1 - (stage - 1) * 0.10)); enemy.dashSpeed = enemy.speed * (2.5 + stage * 0.35); enemy.color = '#06b6d4'; }
     if (type === 'zigzag') { enemy.amp = rand(20, 64) + stage * 4; enemy.phase = rand(0, Math.PI * 2); enemy.freq = rand(4, 8); enemy.shape = Math.random() < 0.5 ? 'square' : 'diamond'; enemy.color = '#f43f5e'; }
